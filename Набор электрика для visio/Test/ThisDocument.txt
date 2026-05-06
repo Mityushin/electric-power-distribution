@@ -1,0 +1,72 @@
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ThisDocument"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = True
+Attribute VB_Exposed = True
+Sub ParseFormula()
+    If ActiveWindow.Type = 3 Then
+        s = ActiveWindow.SelectedCell.Formula
+        Parsing s
+    End If
+End Sub
+
+Private Sub Parsing(ByVal s0 As String)
+    Dim Lines As New Collection
+    pos1 = 1
+    pos2 = 1
+    For i = 1 To Len(s0)
+        si = Mid(s0, i, 1)
+        Select Case si
+        Case "("
+            sn = Mid(s0, pos1, i - pos1 + 1)
+            Lines.Add sn
+            pos1 = i + 1
+        Case ","
+            sn = Mid(s0, pos1, i - pos1 + 1)
+            Lines.Add sn
+            pos1 = i + 1
+        Case ")"
+            sn = Mid(s0, pos1, i - pos1)
+            Lines.Add sn
+            pos1 = i
+        Case "+"
+            If Mid(s0, pos1, i - pos1) = ")" Then
+                Lines.Add ")"
+                pos1 = i
+            End If
+        End Select
+    Next
+    If pos1 = Len(s0) Then Lines.Add Mid(s0, pos1, 1)
+    If pos1 < Len(s0) Then Lines.Add Mid(s0, pos1, Len(s0) - pos1 + 1)
+    
+    ind = 0
+    Dim Lines2 As New Collection
+    Lines2.Add Lines(1)
+    For i = 2 To Lines.Count
+        If Right(Lines(i - 1), 1) = "(" Then ind = ind + 2
+        If Left(Lines(i), 1) = ")" Then ind = ind - 2
+        If ind < 0 Then ind = 0
+        Lines2.Add String(ind, " ") & Lines(i)
+    Next
+    
+    For i = 1 To Lines2.Count
+        Debug.Print Lines2(i)
+    Next
+    
+    s = ""
+    For i = 1 To Lines2.Count
+        s = s & Lines2(i) & Chr(10)
+    Next
+    
+    ff = FreeFile
+    outF = ActiveDocument.Path & "\log.log"
+    Open outF For Output As ff
+    Print #ff, s
+    Close ff
+    
+    Shell "C:\Program Files (x86)\Notepad++\notepad++.exe " & outF
+End Sub
