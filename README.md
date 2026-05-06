@@ -8,11 +8,23 @@
 - `shapes/` и `Набор электрика для visio/` — ресурсы/фигуры
 
 ## Быстрый старт
-1. Установите зависимости (если используются).
-2. Запустите локально, например:
+1. Установите зависимости:
 
 ```bash
-python3 serve.py
+python3 -m pip install openpyxl
+```
+
+2. Запуск unified-приложения:
+
+```bash
+# backend (обычный режим)
+python3 -m power_distribution_app serve
+
+# backend + авто-перезапуск Python при изменении .py
+python3 -m power_distribution_app serve --reload
+
+# статическая сборка panel.html
+python3 -m power_distribution_app build
 ```
 
 ## Git

@@ -3,7 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from viewer import build_html, load_data
+from .logging_utils import get_logger
+from .viewer_core import build_html, load_data
+
+logger = get_logger(__name__)
 
 SSE_SCRIPT = """
 <script>
@@ -33,6 +36,7 @@ def render_page(excel_path: Path) -> RenderResult:
             html += SSE_SCRIPT
         return RenderResult(ok=True, html=html)
     except Exception as exc:  # noqa: BLE001
+        logger.exception("Render failure for excel_path=%s", excel_path)
         fallback_html = f"""<!doctype html><html lang='ru'><meta charset='utf-8'>
 <title>Ошибка рендера</title>
 <body style='font-family:Arial,sans-serif;background:#111827;color:#e5e7eb;padding:24px'>

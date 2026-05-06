@@ -1,15 +1,46 @@
 from __future__ import annotations
 
+import os
 import errno
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
 from .config import AppConfig
+from .logging_utils import get_logger
 from .renderer import render_page
 from .server import Handler, ThreadingServer
 from .state import AppState
 from .watcher import watch_file
+
+logger = get_logger(__name__)
+
+
+def _start_parent_watchdog() -> None:
+    raw_parent_pid = os.getenv("POWER_DIST_PARENT_PID")
+    if not raw_parent_pid:
+        return
+    try:
+        parent_pid = int(raw_parent_pid)
+    except ValueError:
+        logger.warning("Некорректный POWER_DIST_PARENT_PID=%r", raw_parent_pid)
+        return
+    if parent_pid <= 1:
+        return
+
+    def watchdog() -> None:
+        while True:
+            try:
+                os.kill(parent_pid, 0)
+            except ProcessLookupError:
+                logger.error("Родительский процесс %s завершился. Останавливаю сервер.", parent_pid)
+                os._exit(0)
+            except PermissionError:
+                pass
+            time.sleep(1.0)
+
+    threading.Thread(target=watchdog, daemon=True).start()
 
 
 def _render_and_store(config: AppConfig, state: AppState, silent: bool = False) -> None:
@@ -17,20 +48,21 @@ def _render_and_store(config: AppConfig, state: AppState, silent: bool = False) 
     state.set_html(result.html)
     if result.ok:
         if not silent:
-            print(f"  HTML обновлен ({len(state.get_html()) // 1024} KB)")
+            logger.info("HTML обновлен (%s KB)", len(state.get_html()) // 1024)
     else:
-        print(f"  Ошибка генерации: {result.error}")
+        logger.error("Ошибка генерации: %s", result.error)
 
 
-def run() -> None:
+def run(open_browser: bool | None = None) -> None:
+    _start_parent_watchdog()
     config = AppConfig.from_env()
     state = AppState()
 
-    print("Генерирую начальный HTML...")
+    logger.info("Генерирую начальный HTML...")
     _render_and_store(config, state)
 
     def on_change() -> None:
-        print("\nExcel изменился - пересчитываю...")
+        logger.info("Excel изменился - пересчитываю...")
         _render_and_store(config, state)
         state.notify_reload()
 
@@ -40,7 +72,7 @@ def run() -> None:
         daemon=True,
     )
     watcher.start()
-    print(f"Слежу за: {config.excel_path}")
+    logger.info("Слежу за: %s", config.excel_path)
 
     handler_cls = type("AppHandler", (Handler,), {})
     handler_cls.config = config
@@ -56,7 +88,7 @@ def run() -> None:
             break
         except OSError as exc:
             if exc.errno in (errno.EADDRINUSE, errno.EACCES, errno.EPERM):
-                print(f"  Порт {candidate_port} недоступен: {exc}")
+                logger.warning("Порт %s недоступен: %s", candidate_port, exc)
                 continue
             raise
 
@@ -65,15 +97,16 @@ def run() -> None:
         raise SystemExit(f"Не удалось запустить сервер. Проверенные порты: {tried}")
 
     url = f"http://{config.host}:{selected_port}"
-    print(f"Сервер запущен: {url} (Ctrl+C для остановки)\n")
+    logger.info("Сервер запущен: %s (Ctrl+C для остановки)", url)
 
-    if config.open_browser:
+    should_open_browser = config.open_browser if open_browser is None else open_browser
+    if should_open_browser:
         webbrowser.open(url)
 
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nСервер остановлен.")
+        logger.info("Сервер остановлен.")
 
 
 if __name__ == "__main__":

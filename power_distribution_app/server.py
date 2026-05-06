@@ -5,7 +5,10 @@ import time
 from socketserver import ThreadingMixIn
 
 from .config import AppConfig
+from .logging_utils import get_logger
 from .state import AppState
+
+logger = get_logger(__name__)
 
 
 class ThreadingServer(ThreadingMixIn, http.server.HTTPServer):
@@ -51,8 +54,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.wfile.flush()
                     last_heartbeat = time.time()
                 time.sleep(self.config.sse_poll_seconds)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            logger.debug("SSE client disconnected")
         except Exception:
-            pass
+            logger.exception("Unexpected SSE loop error")
         finally:
             with self.state.queue_lock:
                 if queue in self.state.queues:
