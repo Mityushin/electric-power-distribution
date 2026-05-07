@@ -672,7 +672,7 @@ def render_panel(devices, edges):
             bus_data_idx_map[c_norm] = d['_idx']
 
     bus_nodes = sorted(bus_alias_groups.keys())
-    bus_parts = ['<g id="busbars" style="pointer-events:none">']
+    bus_parts = ['<g id="busbars">']
     bus_h = SCREW - 4  # шина помещается в клеммную зону (SCREW px высотой)
     busbar_wire_targets: list[dict] = []
     for bn in bus_nodes:
@@ -721,19 +721,20 @@ def render_panel(devices, edges):
             bus_x = bx - bw / 2
             bus_y = by - bus_h / 2
 
+        b_data_idx = bus_data_idx_map.get(bn, -1)
         bus_parts.append(
-            f'<rect x="{bus_x:.1f}" y="{bus_y:.1f}" width="{bw:.1f}" height="{bus_h:.1f}" '
-            f'fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>'
+            f'<rect class="bus-rect" data-bus-idx="{b_data_idx}" '
+            f'x="{bus_x:.1f}" y="{bus_y:.1f}" width="{bw:.1f}" height="{bus_h:.1f}" '
+            f'fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>'
         )
         tooth_pad = 2.0
         if child_idxs:
-            # Зубец на каждое подключённое устройство, по центру его ширины
             for p in children:
                 tx = p['x'] + p['w'] / 2
                 bus_parts.append(
                     f'<line x1="{tx:.1f}" y1="{bus_y - tooth_pad:.1f}" '
                     f'x2="{tx:.1f}" y2="{bus_y + bus_h + tooth_pad:.1f}" '
-                    f'stroke="#8a6a00" stroke-width="1.2"/>'
+                    f'stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>'
                 )
         else:
             teeth = max(2, child_cnt)
@@ -743,8 +744,16 @@ def render_panel(devices, edges):
                 bus_parts.append(
                     f'<line x1="{tx:.1f}" y1="{bus_y - tooth_pad:.1f}" '
                     f'x2="{tx:.1f}" y2="{bus_y + bus_h + tooth_pad:.1f}" '
-                    f'stroke="#8a6a00" stroke-width="1.2"/>'
+                    f'stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>'
                 )
+        # Прозрачный hit-area поверх шины для удобного клика
+        hit_pad = 5
+        bus_parts.append(
+            f'<rect class="bus-hit" data-bus-idx="{b_data_idx}" '
+            f'x="{bus_x - hit_pad:.1f}" y="{bus_y - hit_pad:.1f}" '
+            f'width="{bw + hit_pad*2:.1f}" height="{bus_h + hit_pad*2:.1f}" '
+            f'fill="transparent" rx="1.5" style="cursor:pointer"/>'
+        )
         # Позиция шины для отрисовки провода от её родителя
         busbar_wire_targets.append({
             'parent_raw': bus_parent_raw.get(bn, ''),
@@ -862,7 +871,7 @@ def render_panel(devices, edges):
                     f'stroke-linecap="round" stroke-linejoin="round" '
                     f'fill="none" opacity="0.95" pointer-events="none"/>'
                 )
-                # НШВИ источника: штифт в клемме (ближе к модулю), гильза снаружи
+                # 180°: штифт у модуля, гильза снаружи
                 wire_parts.append(
                     f'<rect x="{cx_s-2:.1f}" y="{sy:.1f}" width="4" height="6" '
                     f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
@@ -873,7 +882,6 @@ def render_panel(devices, edges):
                     f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
                     f'stroke-width="0.5" pointer-events="none"/>'
                 )
-                # НШВИ приёмника: гильза снаружи, штифт в клемме (ближе к модулю)
                 wire_parts.append(
                     f'<rect x="{cx_t-3:.1f}" y="{ty-15:.1f}" width="6" height="10" '
                     f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
@@ -958,25 +966,26 @@ def render_panel(devices, edges):
                     f'stroke-linecap="round" stroke-linejoin="round" '
                     f'fill="none" opacity="0.95" pointer-events="none"/>'
                 )
+                # 180°: штифт у модуля, гильза снаружи
                 wire_parts.append(
-                    f'<rect x="{cx_s-3:.1f}" y="{sy:.1f}" width="6" height="10" '
-                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
-                    f'stroke-width="0.5" pointer-events="none"/>'
-                )
-                wire_parts.append(
-                    f'<rect x="{cx_s-2:.1f}" y="{sy+9:.1f}" width="4" height="6" '
+                    f'<rect x="{cx_s-2:.1f}" y="{sy:.1f}" width="4" height="6" '
                     f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
                     f'stroke-width="0.3" pointer-events="none"/>'
                 )
                 wire_parts.append(
-                    f'<rect x="{cx_t-2:.1f}" y="{ty-15:.1f}" width="4" height="6" '
-                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
-                    f'stroke-width="0.3" pointer-events="none"/>'
-                )
-                wire_parts.append(
-                    f'<rect x="{cx_t-3:.1f}" y="{ty-10:.1f}" width="6" height="10" '
+                    f'<rect x="{cx_s-3:.1f}" y="{sy+5:.1f}" width="6" height="10" '
                     f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
                     f'stroke-width="0.5" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_t-3:.1f}" y="{ty-15:.1f}" width="6" height="10" '
+                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                    f'stroke-width="0.5" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_t-2:.1f}" y="{ty-6:.1f}" width="4" height="6" '
+                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                    f'stroke-width="0.3" pointer-events="none"/>'
                 )
     wire_parts.append('</g>')
     parts.extend(wire_parts)
@@ -1149,6 +1158,8 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
 .panel-wrap svg rect.dev-overlay:hover{{stroke:#38bdf8!important;stroke-width:2px!important}}
 .panel-wrap svg rect.dev-overlay.selected{{stroke:#38bdf8!important;stroke-width:2.5px!important;
   fill:rgba(56,189,248,.08)!important}}
+.panel-wrap svg rect.bus-rect.bus-selected{{stroke:#38bdf8!important;stroke-width:2.5px!important;
+  fill:#e8b800!important}}
 
 /* ── Правая панель — детали ── */
 .side{{
@@ -1350,19 +1361,33 @@ function selectWire(idx){{
   activateTab('detail');
 }}
 
-/* ── Click on device overlay or wire ── */
+function clearSelection(){{
+  document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
+  document.querySelectorAll('.bus-rect').forEach(r=>r.classList.remove('bus-selected'));
+  selectWire(null);
+}}
+
+/* ── Click on device overlay, wire, or busbar ── */
 document.getElementById('panel').addEventListener('click', e=>{{
   const wireEl = e.target.closest('.wire-hit');
   if(wireEl){{
-    document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
+    clearSelection();
     selectWire(+wireEl.dataset.wireIdx);
+    return;
+  }}
+  const busEl = e.target.closest('.bus-hit, .bus-rect');
+  if(busEl){{
+    clearSelection();
+    const idx = +busEl.dataset.busIdx;
+    document.querySelectorAll(`.bus-rect[data-bus-idx="${{idx}}"]`).forEach(r=>r.classList.add('bus-selected'));
+    if(idx >= 0) showDetail(devices[idx]);
+    activateTab('detail');
     return;
   }}
   const el = e.target.closest('[data-idx]');
   if (!el) return;
-  selectWire(null);
+  clearSelection();
   const idx = +el.dataset.idx;
-  document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
   document.querySelectorAll(`[data-idx="${{idx}}"].dev-overlay`).forEach(r=>r.classList.add('selected'));
   showDetail(devices[idx]);
   activateTab('detail');

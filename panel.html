@@ -30,6 +30,8 @@ header span{font-size:.8rem;color:#94a3b8;margin-left:8px}
 .panel-wrap svg rect.dev-overlay:hover{stroke:#38bdf8!important;stroke-width:2px!important}
 .panel-wrap svg rect.dev-overlay.selected{stroke:#38bdf8!important;stroke-width:2.5px!important;
   fill:rgba(56,189,248,.08)!important}
+.panel-wrap svg rect.bus-rect.bus-selected{stroke:#38bdf8!important;stroke-width:2.5px!important;
+  fill:#e8b800!important}
 
 /* ── Правая панель — детали ── */
 .side{
@@ -166,7 +168,7 @@ header span{font-size:.8rem;color:#94a3b8;margin-left:8px}
 <rect x="369.0" y="270.3" width="26.0" height="12" fill="#facc15" rx="3" opacity="0.96" stroke="#ffffff" stroke-opacity="0.45" stroke-width="0.8"/>
 <text x="382" y="279.1" text-anchor="middle" font-size="10" font-weight="bold" fill="#111827">PI5</text>
 <rect class="dev-overlay" data-idx="1" x="358" y="62" width="48" height="250" fill="transparent" stroke="transparent" stroke-width="2" rx="3" style="cursor:pointer"/>
-<g id="busbars" style="pointer-events:none">
+<g id="busbars">
 </g>
 <defs><clipPath id="clip-modules">
 <rect x="68.0" y="102.0" width="288.0" height="210.0" rx="2"/>
@@ -611,50 +613,57 @@ header span{font-size:.8rem;color:#94a3b8;margin-left:8px}
 <rect x="1126.0" y="1254.3" width="32.0" height="12" fill="#facc15" rx="3" opacity="0.96" stroke="#ffffff" stroke-opacity="0.45" stroke-width="0.8"/>
 <text x="1142" y="1263.1" text-anchor="middle" font-size="10" font-weight="bold" fill="#111827">QF44</text>
 <rect class="dev-overlay" data-idx="52" x="1118" y="1046" width="48" height="250" fill="transparent" stroke="transparent" stroke-width="2" rx="3" style="cursor:pointer"/>
-<g id="busbars" style="pointer-events:none">
-<rect x="78.0" y="744.0" width="370.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>
-<line x1="116.0" y1="742.0" x2="116.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="214.0" y1="742.0" x2="214.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="312.0" y1="742.0" x2="312.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="410.0" y1="742.0" x2="410.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<rect x="678.0" y="1072.0" width="128.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>
-<line x1="692.0" y1="1070.0" x2="692.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="742.0" y1="1070.0" x2="742.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="792.0" y1="1070.0" x2="792.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<rect x="828.0" y="1072.0" width="328.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>
-<line x1="842.0" y1="1070.0" x2="842.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="892.0" y1="1070.0" x2="892.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="942.0" y1="1070.0" x2="942.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="992.0" y1="1070.0" x2="992.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="1042.0" y1="1070.0" x2="1042.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="1092.0" y1="1070.0" x2="1092.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="1142.0" y1="1070.0" x2="1142.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<rect x="78.0" y="1072.0" width="278.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>
-<line x1="92.0" y1="1070.0" x2="92.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="142.0" y1="1070.0" x2="142.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="192.0" y1="1070.0" x2="192.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="242.0" y1="1070.0" x2="242.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="292.0" y1="1070.0" x2="292.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="342.0" y1="1070.0" x2="342.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<rect x="378.0" y="1072.0" width="278.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>
-<line x1="392.0" y1="1070.0" x2="392.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="442.0" y1="1070.0" x2="442.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="492.0" y1="1070.0" x2="492.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="542.0" y1="1070.0" x2="542.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="592.0" y1="1070.0" x2="592.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="642.0" y1="1070.0" x2="642.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2"/>
-<rect x="176.0" y="416.0" width="468.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>
-<line x1="214.0" y1="414.0" x2="214.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="312.0" y1="414.0" x2="312.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="410.0" y1="414.0" x2="410.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="508.0" y1="414.0" x2="508.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="606.0" y1="414.0" x2="606.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2"/>
-<rect x="470.0" y="744.0" width="468.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>
-<line x1="508.0" y1="742.0" x2="508.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="606.0" y1="742.0" x2="606.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="704.0" y1="742.0" x2="704.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="802.0" y1="742.0" x2="802.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
-<line x1="900.0" y1="742.0" x2="900.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2"/>
+<g id="busbars">
+<rect class="bus-rect" data-bus-idx="15" x="78.0" y="744.0" width="370.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>
+<line x1="116.0" y1="742.0" x2="116.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="214.0" y1="742.0" x2="214.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="312.0" y1="742.0" x2="312.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="410.0" y1="742.0" x2="410.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<rect class="bus-hit" data-bus-idx="15" x="73.0" y="739.0" width="380.0" height="22.0" fill="transparent" rx="1.5" style="cursor:pointer"/>
+<rect class="bus-rect" data-bus-idx="41" x="678.0" y="1072.0" width="128.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>
+<line x1="692.0" y1="1070.0" x2="692.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="742.0" y1="1070.0" x2="742.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="792.0" y1="1070.0" x2="792.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<rect class="bus-hit" data-bus-idx="41" x="673.0" y="1067.0" width="138.0" height="22.0" fill="transparent" rx="1.5" style="cursor:pointer"/>
+<rect class="bus-rect" data-bus-idx="45" x="828.0" y="1072.0" width="328.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>
+<line x1="842.0" y1="1070.0" x2="842.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="892.0" y1="1070.0" x2="892.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="942.0" y1="1070.0" x2="942.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="992.0" y1="1070.0" x2="992.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="1042.0" y1="1070.0" x2="1042.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="1092.0" y1="1070.0" x2="1092.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="1142.0" y1="1070.0" x2="1142.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<rect class="bus-hit" data-bus-idx="45" x="823.0" y="1067.0" width="338.0" height="22.0" fill="transparent" rx="1.5" style="cursor:pointer"/>
+<rect class="bus-rect" data-bus-idx="27" x="78.0" y="1072.0" width="278.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>
+<line x1="92.0" y1="1070.0" x2="92.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="142.0" y1="1070.0" x2="142.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="192.0" y1="1070.0" x2="192.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="242.0" y1="1070.0" x2="242.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="292.0" y1="1070.0" x2="292.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="342.0" y1="1070.0" x2="342.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<rect class="bus-hit" data-bus-idx="27" x="73.0" y="1067.0" width="288.0" height="22.0" fill="transparent" rx="1.5" style="cursor:pointer"/>
+<rect class="bus-rect" data-bus-idx="34" x="378.0" y="1072.0" width="278.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>
+<line x1="392.0" y1="1070.0" x2="392.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="442.0" y1="1070.0" x2="442.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="492.0" y1="1070.0" x2="492.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="542.0" y1="1070.0" x2="542.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="592.0" y1="1070.0" x2="592.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="642.0" y1="1070.0" x2="642.0" y2="1086.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<rect class="bus-hit" data-bus-idx="34" x="373.0" y="1067.0" width="288.0" height="22.0" fill="transparent" rx="1.5" style="cursor:pointer"/>
+<rect class="bus-rect" data-bus-idx="8" x="176.0" y="416.0" width="468.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>
+<line x1="214.0" y1="414.0" x2="214.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="312.0" y1="414.0" x2="312.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="410.0" y1="414.0" x2="410.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="508.0" y1="414.0" x2="508.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="606.0" y1="414.0" x2="606.0" y2="430.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<rect class="bus-hit" data-bus-idx="8" x="171.0" y="411.0" width="478.0" height="22.0" fill="transparent" rx="1.5" style="cursor:pointer"/>
+<rect class="bus-rect" data-bus-idx="20" x="470.0" y="744.0" width="468.0" height="12.0" fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5" style="cursor:pointer"/>
+<line x1="508.0" y1="742.0" x2="508.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="606.0" y1="742.0" x2="606.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="704.0" y1="742.0" x2="704.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="802.0" y1="742.0" x2="802.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<line x1="900.0" y1="742.0" x2="900.0" y2="758.0" stroke="#8a6a00" stroke-width="1.2" pointer-events="none"/>
+<rect class="bus-hit" data-bus-idx="20" x="465.0" y="739.0" width="478.0" height="22.0" fill="transparent" rx="1.5" style="cursor:pointer"/>
 </g>
 <defs><clipPath id="clip-modules">
 <rect x="68.0" y="102.0" width="96.0" height="210.0" rx="2"/>
@@ -790,101 +799,101 @@ header span{font-size:.8rem;color:#94a3b8;margin-left:8px}
 <path class="wire-hit" data-wire-idx="6" d="M 112.5 642.0 L 112.5 693.0 L 259.5 693.0 L 259.5 744.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="6" d="M 112.5 642.0 L 112.5 693.0 L 259.5 693.0 L 259.5 744.0" stroke="#d62828" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 112.5 642.0 L 112.5 693.0 L 259.5 693.0 L 259.5 744.0" clip-path="url(#clip-modules)" stroke="#d62828" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="109.5" y="642.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="110.5" y="651.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="257.5" y="729.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="256.5" y="734.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="110.5" y="642.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="109.5" y="647.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="256.5" y="729.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="257.5" y="738.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="6" d="M 119.5 642.0 L 119.5 693.0 L 266.5 693.0 L 266.5 744.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="6" d="M 119.5 642.0 L 119.5 693.0 L 266.5 693.0 L 266.5 744.0" stroke="#1d4ed8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 119.5 642.0 L 119.5 693.0 L 266.5 693.0 L 266.5 744.0" clip-path="url(#clip-modules)" stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="116.5" y="642.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="117.5" y="651.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="264.5" y="729.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="263.5" y="734.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="117.5" y="642.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="116.5" y="647.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="263.5" y="729.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="264.5" y="738.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="7" d="M 308.5 970.0 L 308.5 1021.0 L 738.5 1021.0 L 738.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="7" d="M 308.5 970.0 L 308.5 1021.0 L 738.5 1021.0 L 738.5 1072.0" stroke="#d62828" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 308.5 970.0 L 308.5 1021.0 L 738.5 1021.0 L 738.5 1072.0" clip-path="url(#clip-modules)" stroke="#d62828" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="305.5" y="970.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="306.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="736.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="735.5" y="1062.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="306.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="305.5" y="975.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="735.5" y="1057.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="736.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="7" d="M 315.5 970.0 L 315.5 1021.0 L 745.5 1021.0 L 745.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="7" d="M 315.5 970.0 L 315.5 1021.0 L 745.5 1021.0 L 745.5 1072.0" stroke="#1d4ed8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 315.5 970.0 L 315.5 1021.0 L 745.5 1021.0 L 745.5 1072.0" clip-path="url(#clip-modules)" stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="312.5" y="970.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="313.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="743.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="742.5" y="1062.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="313.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="312.5" y="975.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="742.5" y="1057.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="743.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="8" d="M 406.5 970.0 L 406.5 1021.0 L 988.5 1021.0 L 988.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="8" d="M 406.5 970.0 L 406.5 1021.0 L 988.5 1021.0 L 988.5 1072.0" stroke="#d62828" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 406.5 970.0 L 406.5 1021.0 L 988.5 1021.0 L 988.5 1072.0" clip-path="url(#clip-modules)" stroke="#d62828" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="403.5" y="970.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="404.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="986.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="985.5" y="1062.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="404.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="403.5" y="975.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="985.5" y="1057.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="986.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="8" d="M 413.5 970.0 L 413.5 1021.0 L 995.5 1021.0 L 995.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="8" d="M 413.5 970.0 L 413.5 1021.0 L 995.5 1021.0 L 995.5 1072.0" stroke="#1d4ed8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 413.5 970.0 L 413.5 1021.0 L 995.5 1021.0 L 995.5 1072.0" clip-path="url(#clip-modules)" stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="410.5" y="970.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="411.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="993.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="992.5" y="1062.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="411.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="410.5" y="975.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="992.5" y="1057.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="993.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="9" d="M 994.5 970.0 L 994.5 1021.0 L 213.5 1021.0 L 213.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="9" d="M 994.5 970.0 L 994.5 1021.0 L 213.5 1021.0 L 213.5 1072.0" stroke="#d62828" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 994.5 970.0 L 994.5 1021.0 L 213.5 1021.0 L 213.5 1072.0" clip-path="url(#clip-modules)" stroke="#d62828" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="991.5" y="970.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="992.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="211.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="210.5" y="1062.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="992.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="991.5" y="975.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="210.5" y="1057.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="211.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="9" d="M 1001.5 970.0 L 1001.5 1021.0 L 220.5 1021.0 L 220.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="9" d="M 1001.5 970.0 L 1001.5 1021.0 L 220.5 1021.0 L 220.5 1072.0" stroke="#1d4ed8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 1001.5 970.0 L 1001.5 1021.0 L 220.5 1021.0 L 220.5 1072.0" clip-path="url(#clip-modules)" stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="998.5" y="970.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="999.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="218.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="217.5" y="1062.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="999.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="998.5" y="975.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="217.5" y="1057.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="218.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="10" d="M 210.5 970.0 L 210.5 1021.0 L 513.5 1021.0 L 513.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="10" d="M 210.5 970.0 L 210.5 1021.0 L 513.5 1021.0 L 513.5 1072.0" stroke="#d62828" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 210.5 970.0 L 210.5 1021.0 L 513.5 1021.0 L 513.5 1072.0" clip-path="url(#clip-modules)" stroke="#d62828" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="207.5" y="970.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="208.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="511.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="510.5" y="1062.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="208.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="207.5" y="975.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="510.5" y="1057.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="511.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="10" d="M 217.5 970.0 L 217.5 1021.0 L 520.5 1021.0 L 520.5 1072.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="10" d="M 217.5 970.0 L 217.5 1021.0 L 520.5 1021.0 L 520.5 1072.0" stroke="#1d4ed8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 217.5 970.0 L 217.5 1021.0 L 520.5 1021.0 L 520.5 1072.0" clip-path="url(#clip-modules)" stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="214.5" y="970.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="215.5" y="979.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="518.5" y="1057.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="517.5" y="1062.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="215.5" y="970.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="214.5" y="975.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="517.5" y="1057.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="518.5" y="1066.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="11" d="M 698.5 314.0 L 698.5 365.0 L 406.5 365.0 L 406.5 416.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="11" d="M 698.5 314.0 L 698.5 365.0 L 406.5 365.0 L 406.5 416.0" stroke="#d62828" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 698.5 314.0 L 698.5 365.0 L 406.5 365.0 L 406.5 416.0" clip-path="url(#clip-modules)" stroke="#d62828" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="695.5" y="314.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="696.5" y="323.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="404.5" y="401.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="403.5" y="406.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="696.5" y="314.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="695.5" y="319.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="403.5" y="401.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="404.5" y="410.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="11" d="M 705.5 314.0 L 705.5 365.0 L 413.5 365.0 L 413.5 416.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="11" d="M 705.5 314.0 L 705.5 365.0 L 413.5 365.0 L 413.5 416.0" stroke="#1d4ed8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 705.5 314.0 L 705.5 365.0 L 413.5 365.0 L 413.5 416.0" clip-path="url(#clip-modules)" stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="702.5" y="314.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="703.5" y="323.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="411.5" y="401.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="410.5" y="406.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="703.5" y="314.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="702.5" y="319.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="410.5" y="401.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="411.5" y="410.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="12" d="M 112.5 642.0 L 112.5 693.0 L 700.5 693.0 L 700.5 744.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="12" d="M 112.5 642.0 L 112.5 693.0 L 700.5 693.0 L 700.5 744.0" stroke="#d62828" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 112.5 642.0 L 112.5 693.0 L 700.5 693.0 L 700.5 744.0" clip-path="url(#clip-modules)" stroke="#d62828" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="109.5" y="642.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="110.5" y="651.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="698.5" y="729.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="697.5" y="734.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="110.5" y="642.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="109.5" y="647.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="697.5" y="729.0" width="6" height="10" fill="#d62828" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="698.5" y="738.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 <path class="wire-hit" data-wire-idx="12" d="M 119.5 642.0 L 119.5 693.0 L 707.5 693.0 L 707.5 744.0" stroke="transparent" stroke-width="12" fill="none" style="cursor:pointer"/>
 <path class="wire-path" data-wire-idx="12" d="M 119.5 642.0 L 119.5 693.0 L 707.5 693.0 L 707.5 744.0" stroke="#1d4ed8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85" pointer-events="none"/>
 <path d="M 119.5 642.0 L 119.5 693.0 L 707.5 693.0 L 707.5 744.0" clip-path="url(#clip-modules)" stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95" pointer-events="none"/>
-<rect x="116.5" y="642.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
-<rect x="117.5" y="651.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="705.5" y="729.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
-<rect x="704.5" y="734.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="117.5" y="642.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
+<rect x="116.5" y="647.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="704.5" y="729.0" width="6" height="10" fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>
+<rect x="705.5" y="738.0" width="4" height="6" fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>
 </g>
 <defs>
 <mask id="plastron-cutouts">
@@ -1270,19 +1279,33 @@ function selectWire(idx){
   activateTab('detail');
 }
 
-/* ── Click on device overlay or wire ── */
+function clearSelection(){
+  document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
+  document.querySelectorAll('.bus-rect').forEach(r=>r.classList.remove('bus-selected'));
+  selectWire(null);
+}
+
+/* ── Click on device overlay, wire, or busbar ── */
 document.getElementById('panel').addEventListener('click', e=>{
   const wireEl = e.target.closest('.wire-hit');
   if(wireEl){
-    document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
+    clearSelection();
     selectWire(+wireEl.dataset.wireIdx);
+    return;
+  }
+  const busEl = e.target.closest('.bus-hit, .bus-rect');
+  if(busEl){
+    clearSelection();
+    const idx = +busEl.dataset.busIdx;
+    document.querySelectorAll(`.bus-rect[data-bus-idx="${idx}"]`).forEach(r=>r.classList.add('bus-selected'));
+    if(idx >= 0) showDetail(devices[idx]);
+    activateTab('detail');
     return;
   }
   const el = e.target.closest('[data-idx]');
   if (!el) return;
-  selectWire(null);
+  clearSelection();
   const idx = +el.dataset.idx;
-  document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
   document.querySelectorAll(`[data-idx="${idx}"].dev-overlay`).forEach(r=>r.classList.add('selected'));
   showDetail(devices[idx]);
   activateTab('detail');
