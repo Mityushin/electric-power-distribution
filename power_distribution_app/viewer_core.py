@@ -825,12 +825,14 @@ def render_panel(devices, edges):
                 cx_s = sx + xoff
                 cx_t = tx + xoff
                 if same_rail:
-                    lcx = loop_x + xoff
+                    lcx       = loop_x + xoff
+                    entry_top = ty - SCREW   # горизонталь сверху → спуск в модуль
                     path_d = (
                         f'M {cx_s:.1f} {sy:.1f} '
                         f'L {cx_s:.1f} {h_y:.1f} '
                         f'L {lcx:.1f} {h_y:.1f} '
-                        f'L {lcx:.1f} {ty:.1f} '
+                        f'L {lcx:.1f} {entry_top:.1f} '
+                        f'L {cx_t:.1f} {entry_top:.1f} '
                         f'L {cx_t:.1f} {ty:.1f}'
                     )
                 else:
@@ -860,27 +862,27 @@ def render_panel(devices, edges):
                     f'stroke-linecap="round" stroke-linejoin="round" '
                     f'fill="none" opacity="0.95" pointer-events="none"/>'
                 )
-                # НШВИ источника: цветная гильза + металлический штифт (снизу родителя)
+                # НШВИ источника: штифт в клемме (ближе к модулю), гильза снаружи
                 wire_parts.append(
-                    f'<rect x="{cx_s-3:.1f}" y="{sy:.1f}" width="6" height="10" '
-                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
-                    f'stroke-width="0.5" pointer-events="none"/>'
-                )
-                wire_parts.append(
-                    f'<rect x="{cx_s-2:.1f}" y="{sy+9:.1f}" width="4" height="6" '
-                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
-                    f'stroke-width="0.3" pointer-events="none"/>'
-                )
-                # НШВИ приёмника: металлический штифт + цветная гильза (сверху ребёнка)
-                wire_parts.append(
-                    f'<rect x="{cx_t-2:.1f}" y="{ty-15:.1f}" width="4" height="6" '
+                    f'<rect x="{cx_s-2:.1f}" y="{sy:.1f}" width="4" height="6" '
                     f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
                     f'stroke-width="0.3" pointer-events="none"/>'
                 )
                 wire_parts.append(
-                    f'<rect x="{cx_t-3:.1f}" y="{ty-10:.1f}" width="6" height="10" '
+                    f'<rect x="{cx_s-3:.1f}" y="{sy+5:.1f}" width="6" height="10" '
                     f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
                     f'stroke-width="0.5" pointer-events="none"/>'
+                )
+                # НШВИ приёмника: гильза снаружи, штифт в клемме (ближе к модулю)
+                wire_parts.append(
+                    f'<rect x="{cx_t-3:.1f}" y="{ty-15:.1f}" width="6" height="10" '
+                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                    f'stroke-width="0.5" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_t-2:.1f}" y="{ty-6:.1f}" width="4" height="6" '
+                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                    f'stroke-width="0.3" pointer-events="none"/>'
                 )
 
     # Провода от родителя к гребенчатым шинам
@@ -922,12 +924,14 @@ def render_panel(devices, edges):
                 cx_s = sx + xoff
                 cx_t = tx + xoff
                 if same_rail:
-                    lcx = loop_x + xoff
+                    lcx       = loop_x + xoff
+                    entry_top = ty - SCREW   # горизонталь сверху → спуск в модуль
                     path_d = (
                         f'M {cx_s:.1f} {sy:.1f} '
                         f'L {cx_s:.1f} {h_y:.1f} '
                         f'L {lcx:.1f} {h_y:.1f} '
-                        f'L {lcx:.1f} {ty:.1f} '
+                        f'L {lcx:.1f} {entry_top:.1f} '
+                        f'L {cx_t:.1f} {entry_top:.1f} '
                         f'L {cx_t:.1f} {ty:.1f}'
                     )
                 else:
