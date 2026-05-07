@@ -813,22 +813,33 @@ def render_panel(devices, edges):
             sy = par['y'] + par['h'] + 2   # выход снизу из родителя
             tx = child['x'] + child['w'] / 2
             ty = child['y'] - 2            # вход сверху в ребёнка
-            if par['rail_y'] == child['rail_y']:
-                # Одна рейка: горизонтальный сегмент ниже модулей — петля внизу
-                h_y = par['y'] + MOD_H + SCREW + 12
+            same_rail = (par['rail_y'] == child['rail_y'])
+            if same_rail:
+                h_y    = par['y'] + MOD_H + SCREW + 12
+                loop_x = par['x'] + par['w'] + 4   # подъём сразу за родителем
             else:
-                # Разные рейки: по середине между рейками
-                h_y = (sy + ty) / 2
+                h_y    = (sy + ty) / 2
+                loop_x = None
 
             for color, xoff in (('#d62828', -3.5), ('#1d4ed8', 3.5)):
                 cx_s = sx + xoff
                 cx_t = tx + xoff
-                path_d = (
-                    f'M {cx_s:.1f} {sy:.1f} '
-                    f'L {cx_s:.1f} {h_y:.1f} '
-                    f'L {cx_t:.1f} {h_y:.1f} '
-                    f'L {cx_t:.1f} {ty:.1f}'
-                )
+                if same_rail:
+                    lcx = loop_x + xoff
+                    path_d = (
+                        f'M {cx_s:.1f} {sy:.1f} '
+                        f'L {cx_s:.1f} {h_y:.1f} '
+                        f'L {lcx:.1f} {h_y:.1f} '
+                        f'L {lcx:.1f} {ty:.1f} '
+                        f'L {cx_t:.1f} {ty:.1f}'
+                    )
+                else:
+                    path_d = (
+                        f'M {cx_s:.1f} {sy:.1f} '
+                        f'L {cx_s:.1f} {h_y:.1f} '
+                        f'L {cx_t:.1f} {h_y:.1f} '
+                        f'L {cx_t:.1f} {ty:.1f}'
+                    )
                 # Широкая прозрачная зона для клика
                 wire_parts.append(
                     f'<path class="wire-hit" data-wire-idx="{wire_idx}" '
@@ -899,20 +910,33 @@ def render_panel(devices, edges):
             tx  = bwt['cx']
             ty  = bwt['ty']
             bus_rail_y = bwt['rail_y']
-            if bus_rail_y is not None and par['rail_y'] == bus_rail_y:
-                h_y = par['y'] + MOD_H + SCREW + 12
+            same_rail = (bus_rail_y is not None and par['rail_y'] == bus_rail_y)
+            if same_rail:
+                h_y    = par['y'] + MOD_H + SCREW + 12
+                loop_x = par['x'] + par['w'] + 4
             else:
-                h_y = (sy + ty) / 2
+                h_y    = (sy + ty) / 2
+                loop_x = None
 
             for color, xoff in (('#d62828', -3.5), ('#1d4ed8', 3.5)):
                 cx_s = sx + xoff
                 cx_t = tx + xoff
-                path_d = (
-                    f'M {cx_s:.1f} {sy:.1f} '
-                    f'L {cx_s:.1f} {h_y:.1f} '
-                    f'L {cx_t:.1f} {h_y:.1f} '
-                    f'L {cx_t:.1f} {ty:.1f}'
-                )
+                if same_rail:
+                    lcx = loop_x + xoff
+                    path_d = (
+                        f'M {cx_s:.1f} {sy:.1f} '
+                        f'L {cx_s:.1f} {h_y:.1f} '
+                        f'L {lcx:.1f} {h_y:.1f} '
+                        f'L {lcx:.1f} {ty:.1f} '
+                        f'L {cx_t:.1f} {ty:.1f}'
+                    )
+                else:
+                    path_d = (
+                        f'M {cx_s:.1f} {sy:.1f} '
+                        f'L {cx_s:.1f} {h_y:.1f} '
+                        f'L {cx_t:.1f} {h_y:.1f} '
+                        f'L {cx_t:.1f} {ty:.1f}'
+                    )
                 wire_parts.append(
                     f'<path class="wire-hit" data-wire-idx="{wire_idx}" '
                     f'd="{path_d}" stroke="transparent" stroke-width="12" '
