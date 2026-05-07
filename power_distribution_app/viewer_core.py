@@ -592,6 +592,7 @@ def render_panel(devices, edges):
                 'icon': d.get('icon'),
                 'color': d.get('color'),
                 'parent': d.get('parent'),
+                'marking': d.get('marking'),
             })
 
             x_cur += dev_w + 2   # зазор 2px между приборами
@@ -648,6 +649,8 @@ def render_panel(devices, edges):
     # Позиционируем шину по группе коммутируемых модулей (children):
     # шина над группой, в верхней зоне модулей.
     bus_alias_groups: dict[str, set[str]] = {}
+    bus_parent_raw:   dict[str, str] = {}   # c_norm → Родитель
+    bus_data_idx_map: dict[str, int] = {}   # c_norm → глобальный _idx
     for d in devices:
         if clean(d.get('device')) != 'Гребенчатая шина':
             continue
@@ -663,17 +666,32 @@ def render_panel(devices, edges):
         aliases = set(_device_aliases(d))
         aliases.add(c_norm)
         bus_alias_groups.setdefault(c_norm, set()).update(aliases)
+        if clean(d.get('parent')):
+            bus_parent_raw[c_norm] = clean(d.get('parent'))
+        if d.get('_idx') is not None:
+            bus_data_idx_map[c_norm] = d['_idx']
 
     bus_nodes = sorted(bus_alias_groups.keys())
     bus_parts = ['<g id="busbars" style="pointer-events:none">']
-    bus_h = 38.0  # условно ~1 см в экранных единицах SVG
+    bus_h = SCREW - 4  # шина помещается в клеммную зону (SCREW px высотой)
+    busbar_wire_targets: list[dict] = []
     for bn in bus_nodes:
         aliases = bus_alias_groups.get(bn, {bn})
-        base_anchor = next((node_anchor[a] for a in aliases if a in node_anchor), None)
-        if base_anchor is None:
-            continue
-        bx, by = base_anchor
+        # Сначала ищем детей напрямую по полю parent у placed-устройств
+        # (граф рёбер может не содержать связи шина→автомат)
         child_idxs: set[int] = set()
+        for i, p in enumerate(placed):
+            parent_raw = p.get('parent') or ''
+            # Сначала пробуем полное значение (запятая может быть частью имени)
+            if _norm_name(parent_raw) in aliases:
+                child_idxs.add(i)
+                continue
+            # Затем разбиваем только по ';' для случаев множественных родителей
+            for part in parent_raw.split(';'):
+                if _norm_name(part.strip()) in aliases:
+                    child_idxs.add(i)
+                    break
+        # Дополнительно — через граф рёбер (для явных связей из Граф связей)
         child_cnt = 0
         for e in edges:
             if _norm_name(e.get('from')) not in aliases:
@@ -687,31 +705,54 @@ def render_panel(devices, edges):
             children = [placed[idx] for idx in sorted(child_idxs)]
             left = min(p['x'] for p in children)
             right = max(p['x'] + p['w'] for p in children)
-            top = min(p['y'] for p in children)
-            bus_x = left - 6.0
-            bw = max(52.0, (right - left) + 12.0)
-            # Гребенка в верхней части модулей (над автоматами по месту подключения),
-            # а не отдельной полосой далеко выше ряда.
-            bus_y = top + 8.0
+            top = min(p['y'] for p in children)  # top == dev_y == rail_y + SCREW
+            bus_inset = 10.0  # отступ от края группы, чтобы соседние шины не сливались
+            bus_x = left + bus_inset
+            bw = right - left - bus_inset * 2
+            # Шина в верхней клеммной зоне — между фоном рейки и телом модуля
+            bus_y = top - SCREW + 2
         else:
-            # fallback для неполных/виртуальных связей
+            # fallback: позиционируем по якорю (нужен хотя бы один из алиасов)
+            base_anchor = next((node_anchor[a] for a in aliases if a in node_anchor), None)
+            if base_anchor is None:
+                continue
+            bx, by = base_anchor
             bw = max(52.0, child_cnt * MOD_W)
             bus_x = bx - bw / 2
-            bus_y = by - (bus_h / 2)
+            bus_y = by - bus_h / 2
 
         bus_parts.append(
             f'<rect x="{bus_x:.1f}" y="{bus_y:.1f}" width="{bw:.1f}" height="{bus_h:.1f}" '
             f'fill="#c8a000" stroke="#8a6a00" stroke-width="1" rx="1.5"/>'
         )
-        teeth = max(2, child_cnt)
-        step = bw / teeth
-        tooth_pad = 6.0
-        for i in range(teeth + 1):
-            tx = bus_x + i * step
-            bus_parts.append(
-                f'<line x1="{tx:.1f}" y1="{bus_y - tooth_pad:.1f}" x2="{tx:.1f}" y2="{bus_y + bus_h + tooth_pad:.1f}" '
-                f'stroke="#8a6a00" stroke-width="0.9"/>'
-            )
+        tooth_pad = 2.0
+        if child_idxs:
+            # Зубец на каждое подключённое устройство, по центру его ширины
+            for p in children:
+                tx = p['x'] + p['w'] / 2
+                bus_parts.append(
+                    f'<line x1="{tx:.1f}" y1="{bus_y - tooth_pad:.1f}" '
+                    f'x2="{tx:.1f}" y2="{bus_y + bus_h + tooth_pad:.1f}" '
+                    f'stroke="#8a6a00" stroke-width="1.2"/>'
+                )
+        else:
+            teeth = max(2, child_cnt)
+            step = bw / teeth
+            for i in range(teeth + 1):
+                tx = bus_x + i * step
+                bus_parts.append(
+                    f'<line x1="{tx:.1f}" y1="{bus_y - tooth_pad:.1f}" '
+                    f'x2="{tx:.1f}" y2="{bus_y + bus_h + tooth_pad:.1f}" '
+                    f'stroke="#8a6a00" stroke-width="1.2"/>'
+                )
+        # Позиция шины для отрисовки провода от её родителя
+        busbar_wire_targets.append({
+            'parent_raw': bus_parent_raw.get(bn, ''),
+            'data_idx':   bus_data_idx_map.get(bn, -1),
+            'cx':  bus_x + bw / 2,
+            'ty':  bus_y,
+            'rail_y': children[0]['rail_y'] if child_idxs else None,
+        })
     bus_parts.append('</g>')
     parts.extend(bus_parts)
 
@@ -724,64 +765,191 @@ def render_panel(devices, edges):
     defs.append('</clipPath></defs>')
     parts.extend(defs)
 
-    pick_cursor: dict[str, int] = {}
-    wire_parts = ['<g id="wires" style="pointer-events:none">']
-    for e in edges:
-        fr = _norm_name(e.get('from'))
-        to = _norm_name(e.get('to'))
-        if not fr or not to:
+    # ── Коммутационные провода по полю "Родитель" ─────────────────────────
+    # Значение поля "Родитель" = «Устройство» + «Подмножество» родителя.
+    # Строим индекс: norm(device + ' ' + subset) → индекс в placed.
+    # Запасной ключ — маркировка (для случаев, когда subset пуст).
+    par_by_dev_sub: dict[str, int] = {}
+    par_by_marking: dict[str, int] = {}
+    for i, p in enumerate(placed):
+        dev = p.get('device') or ''
+        sub = p.get('subset') or ''
+        key = _norm_name(f'{dev} {sub}' if sub else dev)
+        if key and key not in par_by_dev_sub:
+            par_by_dev_sub[key] = i
+        mk = _norm_name(p.get('marking') or '')
+        if mk:
+            par_by_marking[mk] = i
+
+    wire_list: list[dict] = []
+    wire_parts = ['<g id="wires">']
+    for child in placed:
+        if child.get('device') == 'Гребенчатая шина':
             continue
-        if fr not in node_anchor or to not in node_anchor:
+        parent_raw = child.get('parent') or ''
+        if not parent_raw:
             continue
+        for pname in (pt.strip() for pt in parent_raw.split(';') if pt.strip()):
+            pn = _norm_name(pname)
+            if not pn:
+                continue
+            pi = par_by_dev_sub.get(pn)
+            if pi is None:
+                pi = par_by_marking.get(pn)
+            if pi is None:
+                continue
+            par = placed[pi]
+            if par.get('device') == 'Гребенчатая шина':
+                continue
 
-        sx, sy = node_anchor[fr]
-        tx, ty = node_anchor[to]
-        src_physical = False
-        dst_physical = False
-        # Если у узла есть несколько приборов, берём их по очереди.
-        if fr in alias_map:
-            fidxs = alias_map[fr]
-            fi = fidxs[pick_cursor.get(fr, 0) % len(fidxs)]
-            pick_cursor[fr] = pick_cursor.get(fr, 0) + 1
-            fp = placed[fi]
-            sx = fp['x'] + fp['w'] / 2
-            sy = fp['y'] + fp['h'] + 2   # из модуля всегда снизу
-            src_physical = True
-        if to in alias_map:
-            tidxs = alias_map[to]
-            ti = tidxs[pick_cursor.get(to, 0) % len(tidxs)]
-            pick_cursor[to] = pick_cursor.get(to, 0) + 1
-            tp = placed[ti]
-            tx = tp['x'] + tp['w'] / 2
-            ty = tp['y'] - 2            # в модуль всегда сверху
-            dst_physical = True
+            wire_idx = len(wire_list)
+            wire_list.append({
+                'idx': wire_idx,
+                'from_data_idx': par['data_idx'],
+                'to_data_idx': child['data_idx'],
+            })
 
-        # Для внешних/виртуальных узлов делаем направление в сторону модулей.
-        if not src_physical and dst_physical:
-            sy = ty - 38
-        if src_physical and not dst_physical:
-            ty = sy + 38
+            sx = par['x'] + par['w'] / 2
+            sy = par['y'] + par['h'] + 2   # выход снизу из родителя
+            tx = child['x'] + child['w'] / 2
+            ty = child['y'] - 2            # вход сверху в ребёнка
+            if par['rail_y'] == child['rail_y']:
+                # Одна рейка: горизонтальный сегмент ниже модулей — петля внизу
+                h_y = par['y'] + MOD_H + SCREW + 12
+            else:
+                # Разные рейки: по середине между рейками
+                h_y = (sy + ty) / 2
 
-        mid = (sy + ty) / 2
-        phase_offset = -3.0
-        neutral_offset = 3.0
-        for color, xoff in (('#d62828', phase_offset), ('#1d4ed8', neutral_offset)):
-            path_d = (
-                f'M {sx + xoff:.1f} {sy:.1f} '
-                f'L {sx + xoff:.1f} {mid:.1f} '
-                f'L {tx + xoff:.1f} {mid:.1f} '
-                f'L {tx + xoff:.1f} {ty:.1f}'
-            )
-            # Основной проводник
-            wire_parts.append(
-                f'<path d="{path_d}" stroke="{color}" stroke-width="2" '
-                f'stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.88"/>'
-            )
-            # Участок "за модулем" — пунктиром (клип по корпусам приборов)
-            wire_parts.append(
-                f'<path d="{path_d}" clip-path="url(#clip-modules)" stroke="{color}" stroke-width="2" '
-                f'stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95"/>'
-            )
+            for color, xoff in (('#d62828', -3.5), ('#1d4ed8', 3.5)):
+                cx_s = sx + xoff
+                cx_t = tx + xoff
+                path_d = (
+                    f'M {cx_s:.1f} {sy:.1f} '
+                    f'L {cx_s:.1f} {h_y:.1f} '
+                    f'L {cx_t:.1f} {h_y:.1f} '
+                    f'L {cx_t:.1f} {ty:.1f}'
+                )
+                # Широкая прозрачная зона для клика
+                wire_parts.append(
+                    f'<path class="wire-hit" data-wire-idx="{wire_idx}" '
+                    f'd="{path_d}" stroke="transparent" stroke-width="12" '
+                    f'fill="none" style="cursor:pointer"/>'
+                )
+                # Основной провод (толстый)
+                wire_parts.append(
+                    f'<path class="wire-path" data-wire-idx="{wire_idx}" '
+                    f'd="{path_d}" stroke="{color}" stroke-width="4.5" '
+                    f'stroke-linecap="round" stroke-linejoin="round" '
+                    f'fill="none" opacity="0.85" pointer-events="none"/>'
+                )
+                # Участок за корпусами — пунктиром
+                wire_parts.append(
+                    f'<path d="{path_d}" clip-path="url(#clip-modules)" '
+                    f'stroke="{color}" stroke-width="4.5" stroke-dasharray="5 4" '
+                    f'stroke-linecap="round" stroke-linejoin="round" '
+                    f'fill="none" opacity="0.95" pointer-events="none"/>'
+                )
+                # НШВИ источника: цветная гильза + металлический штифт (снизу родителя)
+                wire_parts.append(
+                    f'<rect x="{cx_s-3:.1f}" y="{sy:.1f}" width="6" height="10" '
+                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                    f'stroke-width="0.5" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_s-2:.1f}" y="{sy+9:.1f}" width="4" height="6" '
+                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                    f'stroke-width="0.3" pointer-events="none"/>'
+                )
+                # НШВИ приёмника: металлический штифт + цветная гильза (сверху ребёнка)
+                wire_parts.append(
+                    f'<rect x="{cx_t-2:.1f}" y="{ty-15:.1f}" width="4" height="6" '
+                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                    f'stroke-width="0.3" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_t-3:.1f}" y="{ty-10:.1f}" width="6" height="10" '
+                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                    f'stroke-width="0.5" pointer-events="none"/>'
+                )
+
+    # Провода от родителя к гребенчатым шинам
+    for bwt in busbar_wire_targets:
+        if not bwt['parent_raw']:
+            continue
+        for pname in (pt.strip() for pt in bwt['parent_raw'].split(';') if pt.strip()):
+            pn = _norm_name(pname)
+            if not pn:
+                continue
+            pi = par_by_dev_sub.get(pn)
+            if pi is None:
+                pi = par_by_marking.get(pn)
+            if pi is None:
+                continue
+            par = placed[pi]
+
+            wire_idx = len(wire_list)
+            wire_list.append({
+                'idx': wire_idx,
+                'from_data_idx': par['data_idx'],
+                'to_data_idx':   bwt['data_idx'],
+            })
+
+            sx  = par['x'] + par['w'] / 2
+            sy  = par['y'] + par['h'] + 2
+            tx  = bwt['cx']
+            ty  = bwt['ty']
+            bus_rail_y = bwt['rail_y']
+            if bus_rail_y is not None and par['rail_y'] == bus_rail_y:
+                h_y = par['y'] + MOD_H + SCREW + 12
+            else:
+                h_y = (sy + ty) / 2
+
+            for color, xoff in (('#d62828', -3.5), ('#1d4ed8', 3.5)):
+                cx_s = sx + xoff
+                cx_t = tx + xoff
+                path_d = (
+                    f'M {cx_s:.1f} {sy:.1f} '
+                    f'L {cx_s:.1f} {h_y:.1f} '
+                    f'L {cx_t:.1f} {h_y:.1f} '
+                    f'L {cx_t:.1f} {ty:.1f}'
+                )
+                wire_parts.append(
+                    f'<path class="wire-hit" data-wire-idx="{wire_idx}" '
+                    f'd="{path_d}" stroke="transparent" stroke-width="12" '
+                    f'fill="none" style="cursor:pointer"/>'
+                )
+                wire_parts.append(
+                    f'<path class="wire-path" data-wire-idx="{wire_idx}" '
+                    f'd="{path_d}" stroke="{color}" stroke-width="4.5" '
+                    f'stroke-linecap="round" stroke-linejoin="round" '
+                    f'fill="none" opacity="0.85" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<path d="{path_d}" clip-path="url(#clip-modules)" '
+                    f'stroke="{color}" stroke-width="4.5" stroke-dasharray="5 4" '
+                    f'stroke-linecap="round" stroke-linejoin="round" '
+                    f'fill="none" opacity="0.95" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_s-3:.1f}" y="{sy:.1f}" width="6" height="10" '
+                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                    f'stroke-width="0.5" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_s-2:.1f}" y="{sy+9:.1f}" width="4" height="6" '
+                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                    f'stroke-width="0.3" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_t-2:.1f}" y="{ty-15:.1f}" width="4" height="6" '
+                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                    f'stroke-width="0.3" pointer-events="none"/>'
+                )
+                wire_parts.append(
+                    f'<rect x="{cx_t-3:.1f}" y="{ty-10:.1f}" width="6" height="10" '
+                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                    f'stroke-width="0.5" pointer-events="none"/>'
+                )
     wire_parts.append('</g>')
     parts.extend(wire_parts)
 
@@ -860,7 +1028,7 @@ def render_panel(devices, edges):
             chip_w = max(14, p['w'] - 3)
             chip_color = COLOR_MAP.get(p.get('color') or '', '#64748b')
             icon_raw = str(p.get('icon') or '')
-            human = p.get('consumer') or p.get('purpose') or p.get('device') or ''
+            human = p.get('purpose') or '######'
             human = str(human)
             if len(human) > 20:
                 human = human[:18] + '…'
@@ -887,7 +1055,7 @@ def render_panel(devices, edges):
             parts.append('</g>')
 
     parts.append('</svg>')
-    return '\n'.join(parts)
+    return '\n'.join(parts), wire_list
 
 # ── Генерация HTML ─────────────────────────────────────────────────────────
 
@@ -903,8 +1071,10 @@ def build_html(devices, edges, metrics, headers):
 
     shield_names = list(shield_groups.keys())
     panel_sections = []
+    all_wires: list[dict] = []
     for shield_name, shield_devices in shield_groups.items():
-        panel_svg = render_panel(shield_devices, edges)
+        panel_svg, wl = render_panel(shield_devices, edges)
+        all_wires.extend(wl)
         shield_attr = html.escape(shield_name, quote=True)
         panel_sections.append(
             f'<section class="shield-block" data-shield="{shield_attr}">'
@@ -917,6 +1087,7 @@ def build_html(devices, edges, metrics, headers):
     data_js   = json.dumps({'devices': devices, 'edges': edges, 'metrics': metrics, 'headers': headers},
                             ensure_ascii=False)
     color_js  = json.dumps(COLOR_MAP, ensure_ascii=False)
+    wires_js  = json.dumps(all_wires, ensure_ascii=False)
 
     return f"""<!DOCTYPE html>
 <html lang="ru">
@@ -1036,7 +1207,7 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
   <div class="panel-wrap">
     <h2>Схема DIN-реек — компоненты EKF Averes / PROxima</h2>
     <div class="panel-controls">
-      <label><input id="toggle-plastron" type="checkbox" checked /> Пластрон</label>
+      <label><input id="toggle-plastron" type="checkbox"/> Пластрон</label>
       <label>Щит:
         <select id="shield-filter">
           <option value="">Все</option>
@@ -1081,6 +1252,7 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
 <script>
 const RAW      = {data_js};
 const COLOR_MAP = {color_js};
+const wires    = {wires_js};
 const devices  = RAW.devices;
 const edges    = RAW.edges;
 const headers  = RAW.headers || [];
@@ -1102,10 +1274,65 @@ function activateTab(n){{
 }}
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>activateTab(t.dataset.tab)));
 
-/* ── Click on device overlay ── */
+/* ── Wire selection ── */
+function selectWire(idx){{
+  document.querySelectorAll('.wire-path').forEach(p=>{{
+    p.setAttribute('opacity','0.85');
+    p.setAttribute('stroke-width','4.5');
+  }});
+  if(idx===null)return;
+  document.querySelectorAll(`.wire-path[data-wire-idx="${{idx}}"]`).forEach(p=>{{
+    p.setAttribute('opacity','1');
+    p.setAttribute('stroke-width','6.5');
+  }});
+  const w=wires[idx];
+  const f=devices[w.from_data_idx]||{{}};
+  const t=devices[w.to_data_idx]||{{}};
+  const fromLabel=[f.marking,f.purpose||f.consumer||f.device].filter(Boolean).join(' — ');
+  const toLabel=[t.marking,t.purpose||t.consumer||t.device].filter(Boolean).join(' — ');
+  const inCable=t.cable_in&&t.section_in?`${{t.cable_in}} ${{t.section_in}} мм²`:(t.cable_in||null);
+  const outCable=f.cable_out&&f.section_out?`${{f.cable_out}} ${{f.section_out}} мм²`:(f.cable_out||null);
+  document.getElementById('pane-detail').innerHTML=`
+    <div class="dcard">
+      <h3 class="detail-title">
+        <span style="display:inline-flex;gap:4px;align-items:center;margin-right:4px">
+          <span style="width:13px;height:13px;border-radius:50%;background:#d62828;display:inline-block;flex-shrink:0"></span>
+          <span style="width:13px;height:13px;border-radius:50%;background:#1d4ed8;display:inline-block;flex-shrink:0"></span>
+        </span>Провод L + N
+      </h3>
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-k">Откуда</div><div class="kpi-v">${{esc(f.marking||f.location||'—')}}</div></div>
+        <div class="kpi"><div class="kpi-k">Куда</div><div class="kpi-v">${{esc(t.marking||t.location||'—')}}</div></div>
+      </div>
+      <div class="section"><h4>Связь</h4>
+        <div class="props">
+          ${{prop('Источник',fromLabel)}}
+          ${{prop('Приёмник',toLabel)}}
+        </div>
+      </div>
+      <div class="section"><h4>Кабель</h4>
+        <div class="props">
+          ${{prop('Выход (из источника)',outCable)}}
+          ${{prop('Вход (в приёмник)',inCable)}}
+          ${{prop('DIN (откуда)',f.location)}}
+          ${{prop('DIN (куда)',t.location)}}
+        </div>
+      </div>
+    </div>`;
+  activateTab('detail');
+}}
+
+/* ── Click on device overlay or wire ── */
 document.getElementById('panel').addEventListener('click', e=>{{
+  const wireEl = e.target.closest('.wire-hit');
+  if(wireEl){{
+    document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
+    selectWire(+wireEl.dataset.wireIdx);
+    return;
+  }}
   const el = e.target.closest('[data-idx]');
   if (!el) return;
+  selectWire(null);
   const idx = +el.dataset.idx;
   document.querySelectorAll('.dev-overlay').forEach(r=>r.classList.remove('selected'));
   document.querySelectorAll(`[data-idx="${{idx}}"].dev-overlay`).forEach(r=>r.classList.add('selected'));
