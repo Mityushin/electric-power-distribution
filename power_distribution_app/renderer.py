@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .logging_utils import get_logger
-from .viewer_core import build_html, load_data
+from .viewer_core import MAIN_SHEET_NAMES, build_html, load_data
 
 logger = get_logger(__name__)
 
@@ -28,8 +28,25 @@ class RenderResult:
 
 def render_page(excel_path: Path) -> RenderResult:
     try:
-        devices, edges, metrics, headers = load_data(excel_path)
-        html = build_html(devices, edges, metrics, headers)
+        import openpyxl as _opx
+        _wb = _opx.load_workbook(excel_path, read_only=True)
+        available = _wb.sheetnames
+        _wb.close()
+
+        loaded = []
+        for sname in MAIN_SHEET_NAMES:
+            if sname in available:
+                loaded.append((sname, load_data(excel_path, sname)))
+        if not loaded:
+            data = load_data(excel_path)
+            loaded.append((available[0], data))
+
+        first_label, (devices, edges, headers) = loaded[0]
+        extra_sheets = [
+            {'label': sname, 'data': data}
+            for sname, data in loaded[1:]
+        ]
+        html = build_html(devices, edges, headers, extra_sheets=extra_sheets or None)
         if "</body>" in html:
             html = html.replace("</body>", SSE_SCRIPT + "</body>", 1)
         else:

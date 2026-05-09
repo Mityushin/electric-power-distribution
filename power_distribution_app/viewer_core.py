@@ -5,6 +5,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 EXCEL_PATH = PROJECT_ROOT / 'Электрощиток ЧР41.xlsx'
+MAIN_SHEET_NAMES = ['Проектируемый электощит', 'Имеющийся элетрощит']
 SVG_DIR = PROJECT_ROOT / 'shapes'
 SVG_TEXT_REPLACEMENTS = {
     "curve": r'(?<=>)\s*C16\s*(?=</tspan>)',
@@ -15,11 +16,14 @@ SVG_TEXT_REPLACEMENTS = {
 
 # ── Цвета подмножеств ──────────────────────────────────────────────────────
 COLOR_MAP = {
-    'Красный':   '#e74c3c',
-    'Черный':    '#2c3e50',
-    'Оранжевый': '#e67e22',
-    'Синий':     '#3498db',
-    'Зеленый':   '#27ae60',
+    'Красный':    '#e74c3c',
+    'Черный':     '#2c3e50',
+    'Оранжевый':  '#e67e22',
+    'Синий':      '#3498db',
+    'Голубой':    '#38bdf8',
+    'Желтый':     '#f59e0b',
+    'Зеленый':    '#27ae60',
+    'Фиолетовый': '#8b5cf6',
 }
 
 # ── Маппинг типов устройств на SVG-шейпы по DIN-размеру ───────────────────
@@ -98,6 +102,12 @@ def svg_to_datauri(name: str, amp: int | None = None, leakage: int | None = None
         text = re.sub(SVG_TEXT_REPLACEMENTS["curve"], f'C{amp}', text)
         text = re.sub(SVG_TEXT_REPLACEMENTS["amp"], f'{amp}A', text)
     if leakage is not None:
+        # Увеличиваем кегль уставки (в SVG исходно 6pt — слишком мелко)
+        text = re.sub(
+            r'(font-size=")6\.0000("(?:[^>]+)>\s*(?:30mA|0\.03A)\s*)(?=</tspan>)',
+            r'\g<1>11.0000\g<2>',
+            text,
+        )
         text = re.sub(SVG_TEXT_REPLACEMENTS["leakage_ma"], f'{leakage}mA', text)
         # DVA6: утечка в амперах (0.03A = 30мА)
         leakage_a = f'{leakage / 1000:g}A'
@@ -119,6 +129,99 @@ def make_meter_svg() -> str:
   <line x1="96" y1="165" x2="96" y2="145" stroke="#333" stroke-width="2"/>
   <rect x="8" y="198" width="176" height="22" fill="#1a1a8a" rx="3"/>
   <text x="96" y="213" text-anchor="middle" font-family="Arial" font-size="9" fill="white" font-weight="bold">EKF</text>
+</svg>'''
+
+def make_psu_svg(modules: int = 4) -> str:
+    w = modules * MOD_W
+    h = MOD_H
+    cx = w / 2
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">
+  <defs>
+    <linearGradient id="psuBody" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%"   stop-color="#2a2a2a"/>
+      <stop offset="40%"  stop-color="#3a3a3a"/>
+      <stop offset="100%" stop-color="#222222"/>
+    </linearGradient>
+    <linearGradient id="psuTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#505050"/>
+      <stop offset="100%" stop-color="#2a2a2a"/>
+    </linearGradient>
+  </defs>
+  <!-- Корпус -->
+  <rect x="1" y="1" width="{w-2}" height="{h-2}" fill="url(#psuBody)" stroke="#111" stroke-width="1" rx="3"/>
+  <!-- Верхняя полоса -->
+  <rect x="1" y="1" width="{w-2}" height="22" fill="url(#psuTop)" rx="3"/>
+  <!-- Надпись БП -->
+  <text x="{cx}" y="16" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#e0e0e0" letter-spacing="1">БП</text>
+  <!-- Мощность и напряжение -->
+  <text x="{cx}" y="50" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#f0f0f0">50W</text>
+  <text x="{cx}" y="70" text-anchor="middle" font-family="Arial" font-size="11" fill="#aaaaaa">12–24 V DC</text>
+  <!-- LED индикатор -->
+  <circle cx="{w-14}" cy="12" r="5" fill="#00cc44" opacity="0.9"/>
+  <circle cx="{w-14}" cy="12" r="3" fill="#00ff55"/>
+  <!-- Регулятор напряжения (потенциометр) -->
+  <circle cx="{cx}" cy="115" r="18" fill="#1a1a1a" stroke="#555" stroke-width="1.5"/>
+  <circle cx="{cx}" cy="115" r="12" fill="#333"/>
+  <line x1="{cx}" y1="115" x2="{cx}" y2="100" stroke="#aaa" stroke-width="2" stroke-linecap="round"/>
+  <text x="{cx}" y="143" text-anchor="middle" font-family="Arial" font-size="8" fill="#777">ADJ</text>
+  <!-- Клеммный блок снизу -->
+  <rect x="8" y="{h-42}" width="{w-16}" height="22" fill="#1a1a1a" stroke="#444" stroke-width="0.8" rx="2"/>
+  {''.join(
+    f'<rect x="{8 + i*((w-16)/5):.0f}" y="{h-40}" width="{(w-16)/5 - 3:.0f}" height="18" fill="#2d2d2d" stroke="#555" stroke-width="0.6" rx="1"/>'
+    for i in range(5)
+  )}
+  <!-- Метки клемм -->
+  <text x="{8 + (w-16)*0.1:.0f}" y="{h-26}" text-anchor="middle" font-family="Arial" font-size="7" fill="#888">L</text>
+  <text x="{8 + (w-16)*0.3:.0f}" y="{h-26}" text-anchor="middle" font-family="Arial" font-size="7" fill="#888">N</text>
+  <text x="{8 + (w-16)*0.5:.0f}" y="{h-26}" text-anchor="middle" font-family="Arial" font-size="7" fill="#666">⏚</text>
+  <text x="{8 + (w-16)*0.7:.0f}" y="{h-26}" text-anchor="middle" font-family="Arial" font-size="7" fill="#cc4444">+</text>
+  <text x="{8 + (w-16)*0.9:.0f}" y="{h-26}" text-anchor="middle" font-family="Arial" font-size="7" fill="#4488cc">–</text>
+  <!-- DIN-зацеп снизу -->
+  <rect x="{cx-20}" y="{h-16}" width="40" height="10" fill="#111" stroke="#444" stroke-width="0.8" rx="1"/>
+  <rect x="{cx-14}" y="{h-18}" width="28" height="4" fill="#333" rx="1"/>
+</svg>'''
+
+def make_smart_relay_svg(modules: int = 2) -> str:
+    w = modules * MOD_W
+    h = MOD_H
+    cx = w / 2
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">
+  <defs>
+    <linearGradient id="srBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%"   stop-color="#f0f4f8"/>
+      <stop offset="100%" stop-color="#d8e0ea"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="{w-2}" height="{h-2}" fill="url(#srBody)" stroke="#8899aa" stroke-width="1.2" rx="3"/>
+  <!-- Верхняя полоса с надписью -->
+  <rect x="1" y="1" width="{w-2}" height="22" fill="#2563eb" rx="3"/>
+  <text x="{cx}" y="15" text-anchor="middle" font-family="Arial" font-size="9" font-weight="bold" fill="#ffffff" letter-spacing="0.5">РЕЛЕ</text>
+  <!-- Wi-Fi иконка -->
+  <g transform="translate({cx},{50})">
+    <path d="M -10 0 Q 0 -10 10 0" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+    <path d="M -6 3 Q 0 -4 6 3" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="0" cy="7" r="2.5" fill="#2563eb"/>
+  </g>
+  <!-- Надпись SMART -->
+  <text x="{cx}" y="80" text-anchor="middle" font-family="Arial" font-size="8" fill="#64748b" letter-spacing="1">SMART</text>
+  <!-- Схема реле (контакты) -->
+  <line x1="{cx-18}" y1="105" x2="{cx-8}" y2="105" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="{cx-8}" cy="105" r="2.5" fill="none" stroke="#334155" stroke-width="1.5"/>
+  <circle cx="{cx+8}" cy="105" r="2.5" fill="none" stroke="#334155" stroke-width="1.5"/>
+  <line x1="{cx-8}" y1="103" x2="{cx+6}" y2="97" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="{cx+8}" y1="105" x2="{cx+18}" y2="105" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+  <!-- Катушка -->
+  <rect x="{cx-10}" y="115" width="20" height="12" fill="none" stroke="#64748b" stroke-width="1.2" rx="2"/>
+  <line x1="{cx}" y1="115" x2="{cx}" y2="108" stroke="#64748b" stroke-width="1.2"/>
+  <!-- LED статус -->
+  <circle cx="{w-14}" cy="12" r="4" fill="#22c55e"/>
+  <circle cx="{w-14}" cy="12" r="2.2" fill="#4ade80"/>
+  <!-- Клеммы снизу -->
+  <rect x="8" y="{h-36}" width="{w-16}" height="16" fill="#1e293b" stroke="#334155" stroke-width="0.8" rx="2"/>
+  {''.join(
+    f'<rect x="{10 + i*((w-20)/4):.0f}" y="{h-34}" width="{(w-20)/4 - 3:.0f}" height="12" fill="#2d3748" stroke="#4a5568" stroke-width="0.6" rx="1"/>'
+    for i in range(4)
+  )}
 </svg>'''
 
 def make_busbar_svg(modules: int = 1) -> str:
@@ -199,6 +302,50 @@ def plastron_icon_svg(icon: str | None, cx: float, cy: float, color: str = "#fff
     if "i-house" in icon_key or "palm tree" in icon_key:
         return g(f'<path d="M -3.2 0.8 L 0 -2.8 L 3.2 0.8 V 3.2 H -3.2 Z" fill="none" stroke="{color}" stroke-width="1"/>'
                  f'<path d="M 1.2 -2.8 C 2.3 -3.1 3.0 -2.4 3.4 -1.2" fill="none" stroke="{color}" stroke-width="1"/>')
+    if "варочн" in icon_key:
+        return g(f'<circle cx="-2" cy="-2" r="1.4" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<circle cx="2" cy="-2" r="1.4" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<circle cx="-2" cy="2" r="1.4" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<circle cx="2" cy="2" r="1.4" fill="none" stroke="{color}" stroke-width="1"/>')
+    if "духов" in icon_key:
+        return g(f'<rect x="-4" y="-4" width="8" height="8" rx="0.5" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<rect x="-2.5" y="-0.8" width="5" height="3.6" rx="0.4" fill="none" stroke="{color}" stroke-width="0.8"/>'
+                 f'<circle cx="-2.5" cy="-2.8" r="0.6" fill="{color}"/>'
+                 f'<circle cx="0" cy="-2.8" r="0.6" fill="{color}"/>'
+                 f'<circle cx="2.5" cy="-2.8" r="0.6" fill="{color}"/>')
+    if "душ" in icon_key:
+        return g(f'<path d="M -2 -4 L -2 -2.2 Q 0 -1.2 2 -2.2 L 2 -4 Z" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<circle cx="-1" cy="-0.2" r="0.5" fill="{color}"/>'
+                 f'<circle cx="1" cy="-0.2" r="0.5" fill="{color}"/>'
+                 f'<circle cx="-1.5" cy="1.5" r="0.5" fill="{color}"/>'
+                 f'<circle cx="0.5" cy="1.5" r="0.5" fill="{color}"/>'
+                 f'<circle cx="1.5" cy="3.0" r="0.5" fill="{color}"/>')
+    if "полотенц" in icon_key:
+        return g(f'<line x1="-3.5" y1="-4" x2="-3.5" y2="4" stroke="{color}" stroke-width="1"/>'
+                 f'<line x1="3.5" y1="-4" x2="3.5" y2="4" stroke="{color}" stroke-width="1"/>'
+                 f'<line x1="-3.5" y1="-2.8" x2="3.5" y2="-2.8" stroke="{color}" stroke-width="1"/>'
+                 f'<line x1="-3.5" y1="0" x2="3.5" y2="0" stroke="{color}" stroke-width="1"/>'
+                 f'<line x1="-3.5" y1="2.8" x2="3.5" y2="2.8" stroke="{color}" stroke-width="1"/>')
+    if "растени" in icon_key:
+        return g(f'<line x1="0" y1="4" x2="0" y2="-0.5" stroke="{color}" stroke-width="1"/>'
+                 f'<path d="M 0 0 C 0 -4 4 -3.5 3.5 -0.5 C 3 1.5 0 1.5 0 0 Z" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<path d="M 0 -1 C 0 -4 -3.5 -3 -3 -0.5 C -2.5 1 0 0.5 0 -1 Z" fill="none" stroke="{color}" stroke-width="1"/>')
+    if "щит" in icon_key:
+        return g(f'<rect x="-3.5" y="-4" width="7" height="8" rx="0.5" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<line x1="-2" y1="-2" x2="2" y2="-2" stroke="{color}" stroke-width="0.9"/>'
+                 f'<line x1="-2" y1="0" x2="2" y2="0" stroke="{color}" stroke-width="0.9"/>'
+                 f'<line x1="-2" y1="2" x2="2" y2="2" stroke="{color}" stroke-width="0.9"/>')
+    if "водонагрев" in icon_key:
+        return g(f'<path d="M 0 -4 C -3 -1 -3 1.5 0 3.5 C 3 1.5 3 -1 0 -4 Z" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<path d="M -1.5 1.2 Q 0 -0.2 1.5 1.2" fill="none" stroke="{color}" stroke-width="1"/>')
+    if "две капли" in icon_key:
+        return g(f'<path d="M -2.2 -4 Q -3.8 -1.5 -3.8 0.5 C -3.8 2.5 -0.6 2.5 -0.6 0.5 C -0.6 -1.5 -2.2 -4 -2.2 -4 Z" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<path d="M 2.2 -1.5 Q 0.8 0.6 0.8 2.2 C 0.8 3.8 3.6 3.8 3.6 2.2 C 3.6 0.6 2.2 -1.5 2.2 -1.5 Z" fill="none" stroke="{color}" stroke-width="1"/>')
+    if "220" in icon_key or "ac =>" in icon_key or "dc" in icon_key:
+        return g(f'<path d="M -4 0.5 Q -3 -1.5 -2 0.5 Q -1 2.5 0 0.5" fill="none" stroke="{color}" stroke-width="1"/>'
+                 f'<line x1="0.8" y1="-1" x2="3.8" y2="-1" stroke="{color}" stroke-width="0.9"/>'
+                 f'<line x1="0.8" y1="1" x2="3.8" y2="1" stroke="{color}" stroke-width="0.9"/>'
+                 f'<polyline points="3,-2.2 4,-1 3,0.2" fill="none" stroke="{color}" stroke-width="0.9"/>')
     if "todo" in icon_key:
         return g(f'<circle cx="0" cy="0" r="3.2" fill="none" stroke="{color}" stroke-width="1.1"/>'
                  f'<text x="0" y="2.3" text-anchor="middle" font-size="5.2" fill="{color}" font-family="Arial">?</text>')
@@ -206,10 +353,17 @@ def plastron_icon_svg(icon: str | None, cx: float, cy: float, color: str = "#fff
 
 # ── Загрузка данных из Excel ───────────────────────────────────────────────
 
-def load_data(excel_path: str | Path | None = None):
+def load_data(excel_path: str | Path | None = None, sheet_name: str | None = None):
     source_path = Path(excel_path) if excel_path else EXCEL_PATH
     wb = openpyxl.load_workbook(source_path)
-    ws = wb['Квартирный электрощит']
+    if sheet_name is None:
+        for name in MAIN_SHEET_NAMES:
+            if name in wb.sheetnames:
+                sheet_name = name
+                break
+        else:
+            sheet_name = wb.sheetnames[0]
+    ws = wb[sheet_name]
     headers = list(next(ws.iter_rows(min_row=2, max_row=2, values_only=True)))
     header_names = [clean(h) or f'Колонка {i+1}' for i, h in enumerate(headers)]
 
@@ -259,40 +413,8 @@ def load_data(excel_path: str | Path | None = None):
             'all_fields':  row_data,
         })
 
-    edges, metrics = [], {}
-    if 'Граф связей' in wb.sheetnames:
-        wg = wb['Граф связей']
-        graph_headers = list(next(wg.iter_rows(min_row=1, max_row=1, values_only=True)))
-        graph_header_names = [clean(h) or f'Колонка {i+1}' for i, h in enumerate(graph_headers)]
-
-        def graph_row_to_map(row_values):
-            row_map = {}
-            for i, key in enumerate(graph_header_names):
-                row_map[key] = row_values[i] if i < len(row_values) else None
-            return row_map
-
-        for row in wg.iter_rows(min_row=2, values_only=True):
-            row_data = graph_row_to_map(row)
-            from_v = row_data.get('From')
-            to_v = row_data.get('To')
-            if from_v and to_v and isinstance(from_v, str) and isinstance(to_v, str):
-                if from_v not in ('From', 'Metric'):
-                    edges.append({
-                        'from': from_v, 'to': to_v,
-                        'subset': clean(row_data.get('Subset')),
-                        'device': clean(row_data.get('Device')),
-                        'consumer': clean(row_data.get('Consumer')),
-                        'load_a':     as_number(row_data.get('LoadA')),
-                        'breaker_a':  as_number(row_data.get('BreakerA')),
-                        'leakage_ma': as_number(row_data.get('Leakage_mA')),
-                        'comment':   clean(row_data.get('Comment')),
-                    })
-            elif from_v and isinstance(from_v, str) and isinstance(to_v, (int,float)):
-                metrics[from_v] = to_v
-
-    if not edges:
-        edges = _build_edges_from_dependencies(devices)
-    return devices, edges, metrics, headers
+    edges = _build_edges_from_dependencies(devices)
+    return devices, edges, headers
 
 # ── Генерация SVG панели ───────────────────────────────────────────────────
 
@@ -305,6 +427,18 @@ def get_shape_info(d):
 
     if dev == 'Гребенчатая шина':
         return 'BUSBAR', 0         # не отображаем как физический модуль
+
+    if dev == '<Empty>':
+        mods = int(round(din_size)) if isinstance(din_size, (int, float)) and din_size > 0 else 1
+        return 'EMPTY', mods       # резервируем место, ничего не рисуем
+
+    if dev == 'Источник питания':
+        mods = int(round(din_size)) if isinstance(din_size, (int, float)) and din_size > 0 else 4
+        return 'PSU', mods
+
+    if dev == 'Умное реле':
+        mods = int(round(din_size)) if isinstance(din_size, (int, float)) and din_size > 0 else 2
+        return 'SMART_RELAY', mods
 
     # 1) Основной путь: размер и модель из колонки "Размер модуля, DIN"
     if isinstance(din_size, (int, float)) and din_size > 0:
@@ -427,12 +561,20 @@ def render_panel(devices, edges):
                 svg_text = make_meter_svg()
                 b64 = base64.b64encode(svg_text.encode()).decode()
                 uri_cache[cache_key] = f'data:image/svg+xml;base64,{b64}'
+            elif shape_key == 'PSU':
+                svg_text = make_psu_svg()
+                b64 = base64.b64encode(svg_text.encode()).decode()
+                uri_cache[cache_key] = f'data:image/svg+xml;base64,{b64}'
+            elif shape_key == 'SMART_RELAY':
+                svg_text = make_smart_relay_svg()
+                b64 = base64.b64encode(svg_text.encode()).decode()
+                uri_cache[cache_key] = f'data:image/svg+xml;base64,{b64}'
             else:
                 uri_cache[cache_key] = svg_to_datauri(shape_key, use_amp, use_leakage)
         return uri_cache[cache_key]
 
     # Группируем по DIN-рейкам (только физические устройства)
-    DIN_ORDER = ['DIN #1', 'DIN #2', 'DIN #3', 'DIN #4']
+    DIN_ORDER = ['DIN #1', 'DIN #2', 'DIN #3', 'DIN #4', 'DIN #5', 'DIN #6']
     din_groups: dict[str, list] = {k: [] for k in DIN_ORDER}
     for i, d in enumerate(devices):
         loc = d.get('location', '')
@@ -447,7 +589,7 @@ def render_panel(devices, edges):
 
     # Единая модульная ширина поля для всех реек (ближе к реальному щиту)
     max_mods_on_rail = max((sum(d['_mods'] for d in grp) for grp in din_groups.values()), default=0)
-    nominal_mods = max(12, max_mods_on_rail + 2)
+    nominal_mods = max(12, max_mods_on_rail)
     rail_inner_w = nominal_mods * MOD_W
     rail_widths = {k: rail_inner_w for k in DIN_ORDER}
 
@@ -535,6 +677,10 @@ def render_panel(devices, edges):
             dev_x     = x_cur
             dev_y     = rail_y + SCREW   # y-позиция тела модуля
 
+            if shape_key == 'EMPTY':
+                x_cur += dev_w
+                continue
+
             uri = get_uri(shape_key, d.get('breaker_a'), d.get('leakage_ma'))
 
             # ── SVG-изображение компонента ────────────────────────────────
@@ -572,7 +718,7 @@ def render_panel(devices, edges):
             # ── Кликабельный прозрачный оверлей ──────────────────────────
             parts.append(
                 f'<rect class="dev-overlay" data-idx="{d["_idx"]}" '
-                f'x="{dev_x}" y="{y_off}" width="{dev_w}" height="{LABEL_H+GAP_T+MOD_H+SCREW}" '
+                f'x="{dev_x}" y="{rail_y - 6}" width="{dev_w}" height="{MOD_H + SCREW*2 + 14}" '
                 f'fill="transparent" stroke="transparent" stroke-width="2" rx="3" '
                 f'style="cursor:pointer"/>'
             )
@@ -595,7 +741,7 @@ def render_panel(devices, edges):
                 'marking': d.get('marking'),
             })
 
-            x_cur += dev_w + 2   # зазор 2px между приборами
+            x_cur += dev_w
 
         y_off += RAIL_H + RAIL_BETWEEN
 
@@ -665,6 +811,10 @@ def render_panel(devices, edges):
             continue
         aliases = set(_device_aliases(d))
         aliases.add(c_norm)
+        # Маркировка шины (SH1, SH2...) тоже используется как ссылка родителя
+        bus_marking_norm = _norm_name(clean(d.get('marking')) or '')
+        if bus_marking_norm:
+            aliases.add(bus_marking_norm)
         bus_alias_groups.setdefault(c_norm, set()).update(aliases)
         if clean(d.get('parent')):
             bus_parent_raw[c_norm] = clean(d.get('parent'))
@@ -672,54 +822,33 @@ def render_panel(devices, edges):
             bus_data_idx_map[c_norm] = d['_idx']
 
     bus_nodes = sorted(bus_alias_groups.keys())
-    bus_parts = ['<g id="busbars">']
+    bus_parts = ['<g id="busbars" class="bus-group">']
     bus_h = SCREW - 4  # шина помещается в клеммную зону (SCREW px высотой)
     busbar_wire_targets: list[dict] = []
     for bn in bus_nodes:
         aliases = bus_alias_groups.get(bn, {bn})
-        # Сначала ищем детей напрямую по полю parent у placed-устройств
-        # (граф рёбер может не содержать связи шина→автомат)
         child_idxs: set[int] = set()
         for i, p in enumerate(placed):
             parent_raw = p.get('parent') or ''
-            # Сначала пробуем полное значение (запятая может быть частью имени)
             if _norm_name(parent_raw) in aliases:
                 child_idxs.add(i)
                 continue
-            # Затем разбиваем только по ';' для случаев множественных родителей
             for part in parent_raw.split(';'):
                 if _norm_name(part.strip()) in aliases:
                     child_idxs.add(i)
                     break
-        # Дополнительно — через граф рёбер (для явных связей из Граф связей)
-        child_cnt = 0
-        for e in edges:
-            if _norm_name(e.get('from')) not in aliases:
-                continue
-            child_cnt += 1
-            to_n = _norm_name(e.get('to'))
-            for idx in alias_map.get(to_n, []):
-                child_idxs.add(idx)
 
-        if child_idxs:
-            children = [placed[idx] for idx in sorted(child_idxs)]
-            left = min(p['x'] for p in children)
-            right = max(p['x'] + p['w'] for p in children)
-            top = min(p['y'] for p in children)  # top == dev_y == rail_y + SCREW
-            bus_inset = 10.0  # отступ от края группы, чтобы соседние шины не сливались
-            bus_x = left + bus_inset
-            bw = right - left - bus_inset * 2
-            # Шина в верхней клеммной зоне — между фоном рейки и телом модуля
-            bus_y = top - SCREW + 2
-        else:
-            # fallback: позиционируем по якорю (нужен хотя бы один из алиасов)
-            base_anchor = next((node_anchor[a] for a in aliases if a in node_anchor), None)
-            if base_anchor is None:
-                continue
-            bx, by = base_anchor
-            bw = max(52.0, child_cnt * MOD_W)
-            bus_x = bx - bw / 2
-            bus_y = by - bus_h / 2
+        if not child_idxs:
+            continue
+
+        children = [placed[idx] for idx in sorted(child_idxs)]
+        left = min(p['x'] for p in children)
+        right = max(p['x'] + p['w'] for p in children)
+        top = min(p['y'] for p in children)
+        bus_inset = 10.0
+        bus_x = left + bus_inset
+        bw = right - left - bus_inset * 2
+        bus_y = top - SCREW + 2
 
         b_data_idx = bus_data_idx_map.get(bn, -1)
         bus_parts.append(
@@ -763,7 +892,6 @@ def render_panel(devices, edges):
             'rail_y': children[0]['rail_y'] if child_idxs else None,
         })
     bus_parts.append('</g>')
-    parts.extend(bus_parts)
 
     # Контуры модулей для "провода за модулем" (пунктир внутри корпуса)
     defs = ['<defs><clipPath id="clip-modules">']
@@ -1052,29 +1180,63 @@ def render_panel(devices, edges):
                 f'<line class="plastron" x1="{fx-1.7:.1f}" y1="{fy:.1f}" x2="{fx+1.7:.1f}" y2="{fy:.1f}" stroke="#8e9caf" stroke-width="0.8"/>'
             )
 
+        # Пунктирные линии-ориентиры на пластроне
+        x_start_pl = (total_w - rail_inner_w) // 2
+        right_boundary = 18
+        # Серые линии каждые 2 модуля между оранжевыми границами
+        for m in range(2, right_boundary, 2):
+            lx = x_start_pl + m * MOD_W
+            parts.append(
+                f'<line class="plastron" '
+                f'x1="{lx:.1f}" y1="{pl_top:.1f}" '
+                f'x2="{lx:.1f}" y2="{pl_bottom:.1f}" '
+                f'stroke="#94a3b8" stroke-width="0.8" '
+                f'stroke-dasharray="4 5" opacity="0.55"/>'
+            )
+        # Оранжевые границы: 0 и 18 модуль
+        for boundary_mod in ([0] + ([right_boundary] if nominal_mods >= right_boundary else [])):
+            lx = x_start_pl + boundary_mod * MOD_W
+            parts.append(
+                f'<line class="plastron" '
+                f'x1="{lx:.1f}" y1="{pl_top:.1f}" '
+                f'x2="{lx:.1f}" y2="{pl_bottom:.1f}" '
+                f'stroke="#e67e22" stroke-width="1.5" '
+                f'stroke-dasharray="6 4" opacity="0.75"/>'
+            )
+
         for p in placed:
             chip_x = p['x'] + 1.5
-            # Наклейка должна быть сразу под рабочим окном модуля, а не внизу клеммной зоны.
             icon_zone_h = 44
-            text_zone_h = 18
+            text_zone_h = 30   # две строки текста
             chip_h = icon_zone_h + text_zone_h
-            # Клеим наклейку сразу под вырезом пластрона.
-            win_top = p['y'] + win_top_inset
             win_bottom = p['y'] + MOD_H - win_bottom_inset
             chip_y = win_bottom + 2
             chip_w = max(14, p['w'] - 3)
             chip_color = COLOR_MAP.get(p.get('color') or '', '#64748b')
             icon_raw = str(p.get('icon') or '')
-            human = p.get('purpose') or '######'
-            human = str(human)
-            if len(human) > 20:
-                human = human[:18] + '…'
-            human = html.escape(human)
 
-            label_scale = 1
-            label_cx = p["x"] + p["w"] / 2
+            # Перенос текста на две строки по словам
+            lbl_font = 8.6
+            max_chars = max(6, int(chip_w / (lbl_font * 0.58)))
+            raw_text = str(p.get('purpose') or '—')
+            words = raw_text.split()
+            line1 = ''
+            line2 = ''
+            for i, w in enumerate(words):
+                candidate = (line1 + ' ' + w).strip() if line1 else w
+                if len(candidate) <= max_chars:
+                    line1 = candidate
+                else:
+                    rest = ' '.join(words[i:])
+                    line2 = rest if len(rest) <= max_chars else rest[:max_chars - 1] + '…'
+                    break
+            line1_esc = html.escape(line1 or raw_text[:max_chars])
+            line2_esc = html.escape(line2)
+
+            tx = p["x"] + p["w"] / 2
+            label_cx = tx
             label_cy = chip_y + chip_h / 2
-            parts.append(f'<g class="plastron" transform="translate({label_cx:.1f},{label_cy:.1f}) scale({label_scale}) translate({-label_cx:.1f},{-label_cy:.1f})">')
+            parts.append(f'<g class="plastron" transform="translate({label_cx:.1f},{label_cy:.1f}) scale(1) translate({-label_cx:.1f},{-label_cy:.1f})">')
             parts.append(
                 f'<rect class="plastron" x="{chip_x:.1f}" y="{chip_y:.1f}" width="{chip_w:.1f}" '
                 f'height="{chip_h:.1f}" fill="{chip_color}" opacity="0.93" '
@@ -1084,47 +1246,96 @@ def render_panel(devices, edges):
                 f'<line class="plastron" x1="{chip_x + 1.6:.1f}" y1="{chip_y + icon_zone_h:.1f}" '
                 f'x2="{chip_x + chip_w - 1.6:.1f}" y2="{chip_y + icon_zone_h:.1f}" stroke="rgba(255,255,255,0.35)" stroke-width="0.8"/>'
             )
-            parts.append(plastron_icon_svg(icon_raw, p["x"] + p["w"]/2, chip_y + icon_zone_h/2, "#ffffff", scale=4.0))
-            parts.append(
-                f'<text class="plastron" x="{p["x"] + p["w"]/2:.1f}" y="{chip_y + icon_zone_h + text_zone_h*0.72:.1f}" '
-                f'text-anchor="middle" font-size="8.6" font-weight="600" fill="#ffffff">{human}</text>'
-            )
+            parts.append(plastron_icon_svg(icon_raw, tx, chip_y + icon_zone_h / 2, "#ffffff", scale=4.0))
+            if line2_esc:
+                parts.append(
+                    f'<text class="plastron" x="{tx:.1f}" y="{chip_y + icon_zone_h + 11:.1f}" '
+                    f'text-anchor="middle" font-size="{lbl_font}" font-weight="600" fill="#ffffff">{line1_esc}</text>'
+                )
+                parts.append(
+                    f'<text class="plastron" x="{tx:.1f}" y="{chip_y + icon_zone_h + 23:.1f}" '
+                    f'text-anchor="middle" font-size="{lbl_font}" font-weight="600" fill="#ffffff">{line2_esc}</text>'
+                )
+            else:
+                parts.append(
+                    f'<text class="plastron" x="{tx:.1f}" y="{chip_y + icon_zone_h + text_zone_h * 0.6:.1f}" '
+                    f'text-anchor="middle" font-size="{lbl_font}" font-weight="600" fill="#ffffff">{line1_esc}</text>'
+                )
             parts.append('</g>')
 
+    # Шины поверх пластрона — всегда видны вне зависимости от состояния крышки
+    parts.extend(bus_parts)
     parts.append('</svg>')
     return '\n'.join(parts), wire_list
 
 # ── Генерация HTML ─────────────────────────────────────────────────────────
 
-def build_html(devices, edges, metrics, headers):
-    # Глобальный индекс устройства для корректной привязки клика во всех щитах.
-    for idx, d in enumerate(devices):
-        d['_idx'] = idx
+def build_html(devices, edges, headers, extra_sheets=None):
+    # Собираем все листы: первый — основной, остальные — из extra_sheets
+    all_sheet_items = [{'label': 'Проектируемый', 'devices': devices, 'edges': edges,
+                        'headers': headers}]
+    if extra_sheets:
+        for s in extra_sheets:
+            d2, e2, h2 = s['data']
+            all_sheet_items.append({'label': s['label'], 'devices': d2, 'edges': e2,
+                                    'headers': h2})
 
-    shield_groups: dict[str, list] = {}
-    for d in devices:
-        shield_name = d.get('shield') or 'Щит не указан'
-        shield_groups.setdefault(shield_name, []).append(d)
+    # Рендерим панели и собираем данные для каждого листа
+    sheets_rendered = []
+    for sheet in all_sheet_items:
+        devs = sheet['devices']
+        edgs = sheet['edges']
+        for idx, d in enumerate(devs):
+            d['_idx'] = idx
+        sg: dict[str, list] = {}
+        for d in devs:
+            sn = d.get('shield') or 'Щит не указан'
+            sg.setdefault(sn, []).append(d)
+        snames = list(sg.keys())
+        sections = []
+        swires: list[dict] = []
+        for sn, sd in sg.items():
+            svg, wl = render_panel(sd, edgs)
+            swires.extend(wl)
+            sa = html.escape(sn, quote=True)
+            sections.append(f'<section class="shield-block" data-shield="{sa}"><h3>{sn}</h3>{svg}</section>')
+        sheets_rendered.append({
+            'label': sheet['label'],
+            'panelHtml': ''.join(sections),
+            'shieldNames': snames,
+            'devices': devs,
+            'edges': edgs,
+            'headers': sheet['headers'] if sheet['headers'] is not None else [],
+            'wires': swires,
+        })
 
-    shield_names = list(shield_groups.keys())
-    panel_sections = []
-    all_wires: list[dict] = []
-    for shield_name, shield_devices in shield_groups.items():
-        panel_svg, wl = render_panel(shield_devices, edges)
-        all_wires.extend(wl)
-        shield_attr = html.escape(shield_name, quote=True)
-        panel_sections.append(
-            f'<section class="shield-block" data-shield="{shield_attr}">'
-            f'<h3>{shield_name}</h3>'
-            f'{panel_svg}'
-            f'</section>'
+    first = sheets_rendered[0]
+    panel_html = first['panelHtml']
+    shield_names = first['shieldNames']
+
+    sheets_js = json.dumps(
+        [{'label': s['label'], 'panelHtml': s['panelHtml'], 'shieldNames': s['shieldNames'],
+          'devices': s['devices'], 'edges': s['edges'],
+          'headers': s['headers'], 'wires': s['wires']}
+         for s in sheets_rendered],
+        ensure_ascii=False)
+    color_js = json.dumps(COLOR_MAP, ensure_ascii=False)
+
+    default_shield = 'Квартирный' if 'Квартирный' in shield_names else ''
+    shield_options = ''.join(
+        f'<option value="{html.escape(n, quote=True)}"'
+        f'{" selected" if n == default_shield else ""}>'
+        f'{html.escape(n)}</option>'
+        for n in shield_names
+    )
+    sheet_btns_html = ''
+    if len(sheets_rendered) > 1:
+        btns = ''.join(
+            f'<button class="sheet-btn{" active" if i == 0 else ""}" onclick="switchSheet({i})">'
+            f'{html.escape(s["label"])}</button>'
+            for i, s in enumerate(sheets_rendered)
         )
-    panel_html = ''.join(panel_sections)
-
-    data_js   = json.dumps({'devices': devices, 'edges': edges, 'metrics': metrics, 'headers': headers},
-                            ensure_ascii=False)
-    color_js  = json.dumps(COLOR_MAP, ensure_ascii=False)
-    wires_js  = json.dumps(all_wires, ensure_ascii=False)
+        sheet_btns_html = f'<div class="sheet-switcher">{btns}</div>'
 
     return f"""<!DOCTYPE html>
 <html lang="ru">
@@ -1153,6 +1364,8 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
 .panel-controls{{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}}
 .panel-controls label{{display:flex;align-items:center;gap:6px;font-size:.78rem;color:#475569;user-select:none}}
 .panel-wrap.plastron-off .plastron{{visibility:hidden}}
+.panel-wrap .bus-group{{visibility:hidden}}
+.panel-wrap.plastron-off .bus-group{{visibility:visible}}
 .shield-block{{margin-bottom:22px}}
 .shield-block h3{{font-size:.85rem;color:#334155;font-weight:600;margin:0 0 10px}}
 .panel-wrap svg rect.dev-overlay:hover{{stroke:#38bdf8!important;stroke-width:2px!important}}
@@ -1230,15 +1443,22 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
 .sheet-table th{{position:sticky;top:0;background:#0b1220;color:#93c5fd;text-align:left}}
 .sheet-table tr:nth-child(odd) td{{background:#0f172a}}
 .sheet-table tr:nth-child(even) td{{background:#131d31}}
+/* ── Переключатель листов ── */
+.sheet-switcher{{display:flex;gap:4px;margin-left:auto}}
+.sheet-btn{{padding:5px 14px;border-radius:20px;border:1px solid #334155;background:transparent;
+  color:#94a3b8;font-size:.78rem;font-weight:500;cursor:pointer;transition:all .15s}}
+.sheet-btn:hover{{background:#1e293b;color:#e2e8f0}}
+.sheet-btn.active{{background:#1e3a5f;border-color:#38bdf8;color:#38bdf8}}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>⚡ Квартирный электрощит ЧР41
+    <h1>⚡ Электрощит ЧР41
       <span id="sub">Загрузка…</span>
     </h1>
   </div>
+  {sheet_btns_html}
 </header>
 
 <div class="body">
@@ -1246,16 +1466,11 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
   <div class="panel-wrap">
     <h2>Схема DIN-реек — компоненты EKF Averes / PROxima</h2>
     <div class="panel-controls">
-      <label><input id="toggle-plastron" type="checkbox"/> Пластрон</label>
+      <label><input id="toggle-plastron" type="checkbox" checked/> Пластрон</label>
       <label>Щит:
         <select id="shield-filter">
           <option value="">Все</option>
-          {''.join(
-              f'<option value="{html.escape(n, quote=True)}"'
-              f'{" selected" if n == "Квартирный" else ""}>'
-              f'{html.escape(n)}</option>'
-              for n in shield_names
-          )}
+          {shield_options}
         </select>
       </label>
     </div>
@@ -1289,12 +1504,14 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
 </div>
 
 <script>
-const RAW      = {data_js};
+const SHEETS   = {sheets_js};
 const COLOR_MAP = {color_js};
-const wires    = {wires_js};
-const devices  = RAW.devices;
-const edges    = RAW.edges;
-const headers  = RAW.headers || [];
+
+let currentSheetIdx = 0;
+let devices = SHEETS[0].devices;
+let edges   = SHEETS[0].edges;
+let headers = SHEETS[0].headers || [];
+let wires   = SHEETS[0].wires;
 
 const EMOJI = {{
   'ВН':'🔌','АВДТ':'⚡','АВ':'🔲','УЗО':'🛡','Контактор':'🔀',
@@ -1303,8 +1520,38 @@ const EMOJI = {{
 function emoji(t){{ return EMOJI[t]||'▪'; }}
 function esc(s){{ return s?String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'):''; }}
 
-const shieldCount = new Set(devices.map(d => d.shield || 'Щит не указан')).size;
-document.getElementById('sub').textContent = `${{devices.length}} устройств • ${{shieldCount}} щита(ов)`;
+function updateSub(){{
+  const shieldCount = new Set(devices.map(d => d.shield || 'Щит не указан')).size;
+  document.getElementById('sub').textContent = `${{devices.length}} устройств • ${{shieldCount}} щита(ов)`;
+}}
+updateSub();
+
+/* ── Переключение листов ── */
+function rebuildShieldFilter(names){{
+  const sel = document.getElementById('shield-filter');
+  if(!sel) return;
+  sel.innerHTML = '<option value="">Все</option>' +
+    names.map(n=>`<option value="${{esc(n)}}">${{esc(n)}}</option>`).join('');
+}}
+
+function switchSheet(idx){{
+  if(idx === currentSheetIdx) return;
+  currentSheetIdx = idx;
+  const s = SHEETS[idx];
+  devices = s.devices;
+  edges   = s.edges;
+  headers = s.headers || [];
+  wires   = s.wires;
+  document.getElementById('panel').innerHTML = s.panelHtml;
+  rebuildShieldFilter(s.shieldNames);
+  applyShieldFilter();
+  clearSelection();
+  document.getElementById('pane-detail').innerHTML = '<div class="detail-empty">← Нажмите на устройство</div>';
+  rebuildTree();
+  renderTable();
+  updateSub();
+  document.querySelectorAll('.sheet-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+}}
 
 /* ── Tabs ── */
 function activateTab(n){{
@@ -1504,19 +1751,9 @@ function renderTable(filter=''){{
 }}
 
 /* ── Tree view ── */
-const children = {{}};
-const allNodes = new Set();
-edges.forEach(e=>{{
-  allNodes.add(e.from); allNodes.add(e.to);
-  if(!children[e.from]) children[e.from]=[];
-  children[e.from].push(e);
-}});
-const hasParent = new Set(edges.map(e=>e.to));
-const roots = [...allNodes].filter(n=>!hasParent.has(n));
-
-function renderNode(nodeId){{
-  const kids = children[nodeId]||[];
-  const edgeToThis = edges.find(e=>e.to===nodeId);
+function renderNode(nodeId, ch, edgesArr){{
+  const kids = ch[nodeId]||[];
+  const edgeToThis = edgesArr.find(e=>e.to===nodeId);
   const dev = edgeToThis?.device||'';
   const consumer = edgeToThis?.consumer;
   const breaker  = edgeToThis?.breaker_a;
@@ -1529,7 +1766,7 @@ function renderNode(nodeId){{
     ? `${{safeDev}} <span class="ncons">→ ${{safeConsumer}}</span>`
     : (safeDev || safeNodeId);
   const kidHtml = kids.length
-    ? `<ul>${{kids.map(k=>renderNode(k.to)).join('')}}</ul>` : '';
+    ? `<ul>${{kids.map(k=>renderNode(k.to, ch, edgesArr)).join('')}}</ul>` : '';
   return `<li>
     <div class="tnode">
       <span class="tog">${{kids.length?'▾':' '}}</span>
@@ -1543,8 +1780,20 @@ function renderNode(nodeId){{
     </div>${{kidHtml}}</li>`;
 }}
 
-document.getElementById('tree-view').innerHTML =
-  `<ul>${{roots.map(r=>renderNode(r)).join('')}}</ul>`;
+function rebuildTree(){{
+  const ch = {{}};
+  const allNodes = new Set();
+  edges.forEach(e=>{{
+    allNodes.add(e.from); allNodes.add(e.to);
+    if(!ch[e.from]) ch[e.from]=[];
+    ch[e.from].push(e);
+  }});
+  const hasParent = new Set(edges.map(e=>e.to));
+  const roots = [...allNodes].filter(n=>!hasParent.has(n));
+  document.getElementById('tree-view').innerHTML =
+    `<ul>${{roots.map(r=>renderNode(r, ch, edges)).join('')}}</ul>`;
+}}
+rebuildTree();
 
 document.getElementById('tree-view').addEventListener('click',e=>{{
   const node = e.target.closest('.tnode');
@@ -1586,15 +1835,23 @@ applyShieldFilter();
 
 def main():
     print("Читаю Excel…")
-    devices, edges, metrics, headers = load_data()
-    print(f"  {len(devices)} устройств, {len(edges)} связей")
+    wb = openpyxl.load_workbook(EXCEL_PATH, read_only=True)
+    available = wb.sheetnames
+    wb.close()
+    loaded = [(n, load_data(EXCEL_PATH, n)) for n in MAIN_SHEET_NAMES if n in available]
+    if not loaded:
+        loaded = [(available[0], load_data())]
+    for sname, (devs, edgs, _) in loaded:
+        print(f"  [{sname}] {len(devs)} устройств, {len(edgs)} связей")
+    first_name, (devices, edges, headers) = loaded[0]
+    extra_sheets = [{'label': n, 'data': d} for n, d in loaded[1:]]
 
     print("Загружаю SVG-компоненты EKF…")
     shapes_present = [f.stem for f in SVG_DIR.glob('*.svg')]
     print(f"  {len(shapes_present)} шейпов: {', '.join(sorted(shapes_present))}")
 
     print("Генерирую HTML…")
-    html = build_html(devices, edges, metrics, headers)
+    html = build_html(devices, edges, headers, extra_sheets=extra_sheets or None)
 
     out = PROJECT_ROOT / 'panel.html'
     out.write_text(html, encoding='utf-8')
