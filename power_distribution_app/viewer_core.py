@@ -5,7 +5,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 EXCEL_PATH = PROJECT_ROOT / 'Электрощиток ЧР41.xlsx'
-MAIN_SHEET_NAMES = ['Проектируемый электощит', 'Имеющийся элетрощит']
+MAIN_SHEET_NAMES = ['Проектируемый электощит (миним)']
 SVG_DIR = PROJECT_ROOT / 'shapes'
 SVG_TEXT_REPLACEMENTS = {
     "curve": r'(?<=>)\s*C16\s*(?=</tspan>)',
@@ -58,6 +58,9 @@ DEVICE_SHAPES_BY_DIN = {
     },
     'Счетчик дублирующий': {
         4: 'METER',
+    },
+    'УЗДП': {
+        2: 'DVA6-2P',
     },
 }
 
@@ -452,16 +455,18 @@ def get_shape_info(d):
             return by_mod[fallback_mod], mods
 
     # 2) Запасной путь: старое поведение по типу/номиналу
+    # Если din_size задан, используем его для mods даже при fallback-шейпе
+    din_mods = int(round(din_size)) if isinstance(din_size, (int, float)) and din_size > 0 else None
     for (dtype, flag), (skey, mods) in DEVICE_SHAPES_FALLBACK.items():
         if flag is None:
             if dev == dtype:
-                return skey, mods
+                return skey, din_mods if din_mods else mods
         elif dev == dtype and flag == high:
-            return skey, mods
+            return skey, din_mods if din_mods else mods
         elif dev == dtype and not flag and not high:
-            return skey, mods
+            return skey, din_mods if din_mods else mods
 
-    return 'AV6-1P', 1  # fallback
+    return 'AV6-1P', din_mods if din_mods else 1  # fallback
 
 def _norm_name(v: str | None) -> str:
     if not v:
@@ -470,6 +475,15 @@ def _norm_name(v: str | None) -> str:
     s = re.sub(r'\(.*?\)', '', s)
     s = re.sub(r'[^\w\s]+', ' ', s, flags=re.UNICODE)
     return ' '.join(s.split())
+
+def _split_parent_refs(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    return [p.strip() for p in re.split(r'[;,]', raw) if p and p.strip()]
+
+
+def _compact_norm_token(v: str | None) -> str:
+    return _norm_name(v).replace(' ', '')
 
 def _device_aliases(d: dict) -> set[str]:
     aliases = set()
@@ -588,8 +602,8 @@ def render_panel(devices, edges):
     y_off = 62   # вертикальное смещение текущей рейки
 
     # Единая модульная ширина поля для всех реек (ближе к реальному щиту)
-    max_mods_on_rail = max((sum(d['_mods'] for d in grp) for grp in din_groups.values()), default=0)
-    nominal_mods = max(12, max_mods_on_rail)
+    # Щит фиксирован на 14 модулей: позиции 0–14 (красные границы на 0 и 14)
+    nominal_mods = 14
     rail_inner_w = nominal_mods * MOD_W
     rail_widths = {k: rail_inner_w for k in DIN_ORDER}
 
@@ -668,7 +682,15 @@ def render_panel(devices, edges):
             f'{din_name}</text>'
         )
 
-        x_cur = x_start
+        # Рабочая зона между оранжевыми линиями — 12 модулей (позиции 1–13).
+        # Если устройств не вмещается, начинаем от красной линии (позиция 0).
+        non_empty_mods = sum(d['_mods'] for d in grp if d['_shape'] != 'EMPTY')
+        orange_zone_mods = 12  # позиции 1..13
+        overflow_rail = non_empty_mods > orange_zone_mods
+        if overflow_rail:
+            x_cur = x_start  # от красной линии (позиция 0)
+        else:
+            x_cur = x_start + MOD_W  # от оранжевой линии (позиция 1)
 
         for d in grp:
             shape_key = d['_shape']
@@ -678,7 +700,8 @@ def render_panel(devices, edges):
             dev_y     = rail_y + SCREW   # y-позиция тела модуля
 
             if shape_key == 'EMPTY':
-                x_cur += dev_w
+                if not overflow_rail:
+                    x_cur += dev_w
                 continue
 
             uri = get_uri(shape_key, d.get('breaker_a'), d.get('leakage_ma'))
@@ -730,6 +753,7 @@ def render_panel(devices, edges):
                 'w': dev_w,
                 'h': MOD_H,
                 'rail_y': rail_y,
+                'shape': d.get('_shape', ''),
                 'subset': d.get('subset'),
                 'device': d.get('device'),
                 'purpose': d.get('purpose'),
@@ -739,6 +763,7 @@ def render_panel(devices, edges):
                 'color': d.get('color'),
                 'parent': d.get('parent'),
                 'marking': d.get('marking'),
+                'leakage_ma': d.get('leakage_ma'),
             })
 
             x_cur += dev_w
@@ -751,6 +776,31 @@ def render_panel(devices, edges):
     win_side_inset = 0
     win_top_inset = 46
     win_bottom_inset = 46
+
+    # Однополюсные формфакторы: только фазный проводник, нейтраль — напрямую на шину
+    _SINGLE_POLE_SHAPES = {'AV6-1P', 'AVN-1P', 'КМ-1P'}
+
+    def _wire_conductors(child, parent_idx: int = 0):
+        """Вернуть список проводников: (color, xoff, force_top_route)."""
+        if isinstance(child, dict):
+            child_shape = child.get('shape', '')
+            child_device = child.get('device') or ''
+        else:
+            child_shape = str(child or '')
+            child_device = ''
+        if child_shape in _SINGLE_POLE_SHAPES:
+            return [('#d62828', 0.0, False)]  # только фаза, по центру
+
+        conductors = [('#d62828', -3.5, False), ('#1d4ed8', 3.5, False)]  # фаза + нейтраль
+
+        # Для 2P/3P контактора:
+        # первый родитель -> силовые L+N, остальные -> только управляющая фаза сверху.
+        if child_device == 'Контактор' and child_shape in {'КМ-2P', 'КМ-3P'}:
+            if parent_idx == 0:
+                return conductors
+            return [('#d62828', -11.0, True)]
+
+        return conductors
 
     # ── Коммутационные провода по графу связей ─────────────────────────────
     alias_map: dict[str, list[int]] = {}
@@ -790,6 +840,68 @@ def render_panel(devices, edges):
         node_anchor['шина этажная'] = (24.0, 30.0)
     if 'рщ этажный' not in node_anchor:
         node_anchor['рщ этажный'] = (24.0, 30.0)
+
+    # Шины PE (заземление): две шины в верхней части щита.
+    earth_bus_parts = ['<g id="earth-busbars" class="earth-bus-group">']
+    top_span_left = plate_x + 28.0
+    top_span_right = plate_x + plate_w - 28.0
+    top_span_w = max(120.0, top_span_right - top_span_left)
+    pe_w = min(220.0, top_span_w * 0.28)
+    pe_h = 8.0
+    pe_y = plate_y + 18.0
+    # Равномерная раскладка из двух шин: центры в 1/4 и 3/4 рабочей зоны.
+    pe_cx_left = top_span_left + top_span_w * 0.25
+    pe_cx_right = top_span_left + top_span_w * 0.75
+    for pe_cx in (pe_cx_left, pe_cx_right):
+        pe_x = pe_cx - pe_w / 2
+        earth_bus_parts.append(
+            f'<rect x="{pe_x:.1f}" y="{pe_y:.1f}" width="{pe_w:.1f}" height="{pe_h:.1f}" '
+            f'fill="#facc15" stroke="#16a34a" stroke-width="1" rx="2"/>'
+        )
+        # Полосы желто-зеленой PE-шины
+        stripe_step = 14.0
+        sx = pe_x + 6.0
+        while sx < pe_x + pe_w - 4.0:
+            earth_bus_parts.append(
+                f'<line x1="{sx:.1f}" y1="{pe_y:.1f}" x2="{sx+8:.1f}" y2="{pe_y + pe_h:.1f}" '
+                f'stroke="#16a34a" stroke-width="1.1" opacity="0.85" pointer-events="none"/>'
+            )
+            sx += stripe_step
+    # Перемычка между двумя PE-шинами: выход вниз и заход снизу с НШВИ
+    entry_y = pe_y + pe_h
+    loop_y = pe_y + pe_h + 18.0
+    left_end_x = pe_cx_left + pe_w / 2
+    right_end_x = pe_cx_right - pe_w / 2
+    earth_bus_parts.append(
+        f'<path d="M {left_end_x:.1f} {entry_y:.1f} '
+        f'L {left_end_x:.1f} {loop_y:.1f} '
+        f'L {right_end_x:.1f} {loop_y:.1f} '
+        f'L {right_end_x:.1f} {entry_y:.1f}" '
+        f'stroke="#16a34a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+    )
+    earth_bus_parts.append(
+        f'<path d="M {left_end_x:.1f} {entry_y:.1f} '
+        f'L {left_end_x:.1f} {loop_y:.1f} '
+        f'L {right_end_x:.1f} {loop_y:.1f} '
+        f'L {right_end_x:.1f} {entry_y:.1f}" '
+        f'stroke="#facc15" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.95"/>'
+    )
+    # НШВИ-наконечники на концах перемычки (снизу PE-шин)
+    for tx in (left_end_x, right_end_x):
+        earth_bus_parts.append(
+            f'<rect x="{tx-2:.1f}" y="{entry_y:.1f}" width="4" height="6" '
+            f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" stroke-width="0.3" pointer-events="none"/>'
+        )
+        earth_bus_parts.append(
+            f'<rect x="{tx-3:.1f}" y="{entry_y+5:.1f}" width="6" height="10" '
+            f'fill="#16a34a" rx="1.5" stroke="rgba(0,0,0,0.3)" stroke-width="0.5" pointer-events="none"/>'
+        )
+    earth_bus_parts.append('</g>')
+
+    # Нулевые шины (N) рендерим для групп, где к соединительной шине идет только фаза.
+    neutral_bus_parts = ['<g id="neutral-busbars" class="neutral-bus-group">']
+    neutral_bus_wire_targets: list[dict] = []
+    neutral_groups: list[dict] = []
 
     # Отрисовка гребенчатых шин как физических элементов щита
     # Позиционируем шину по группе коммутируемых модулей (children):
@@ -833,7 +945,7 @@ def render_panel(devices, edges):
             if _norm_name(parent_raw) in aliases:
                 child_idxs.add(i)
                 continue
-            for part in parent_raw.split(';'):
+            for part in _split_parent_refs(parent_raw):
                 if _norm_name(part.strip()) in aliases:
                     child_idxs.add(i)
                     break
@@ -884,13 +996,28 @@ def render_panel(devices, edges):
             f'fill="transparent" rx="1.5" style="cursor:pointer"/>'
         )
         # Позиция шины для отрисовки провода от её родителя
+        # Если все дочерние устройства однополюсные — шина тоже 1P (только фаза)
+        bus_is_single_pole = bool(child_idxs) and all(
+            placed[i].get('shape', '') in _SINGLE_POLE_SHAPES for i in child_idxs
+        )
         busbar_wire_targets.append({
-            'parent_raw': bus_parent_raw.get(bn, ''),
-            'data_idx':   bus_data_idx_map.get(bn, -1),
-            'cx':  bus_x + bw / 2,
-            'ty':  bus_y,
-            'rail_y': children[0]['rail_y'] if child_idxs else None,
+            'parent_raw':    bus_parent_raw.get(bn, ''),
+            'data_idx':      bus_data_idx_map.get(bn, -1),
+            'cx':            bus_x + bw / 2,
+            'ty':            bus_y,
+            'rail_y':        children[0]['rail_y'] if child_idxs else None,
+            'single_pole':   bus_is_single_pole,
         })
+        if bus_is_single_pole:
+            n_left = min(p['x'] for p in children) + 8.0
+            n_right = max(p['x'] + p['w'] for p in children) - 8.0
+            n_bw_raw = n_right - n_left
+            if n_bw_raw >= 18:
+                neutral_groups.append({
+                    'children': children,
+                    'bw_raw': n_bw_raw,
+                    'parent_raw': bus_parent_raw.get(bn, ''),
+                })
     bus_parts.append('</g>')
 
     # Контуры модулей для "провода за модулем" (пунктир внутри корпуса)
@@ -917,6 +1044,74 @@ def render_panel(devices, edges):
         mk = _norm_name(p.get('marking') or '')
         if mk:
             par_by_marking[mk] = i
+            mk_compact = mk.replace(' ', '')
+            if mk_compact:
+                par_by_marking.setdefault(mk_compact, i)
+
+    if placed and neutral_groups:
+        pl_bottom = plate_y + plate_h - 6
+        bus_h = 8.0
+        by = pl_bottom - 22.0
+        n = len(neutral_groups)
+        span_left = plate_x + 28.0
+        span_right = plate_x + plate_w - 28.0
+        span_w = max(40.0, span_right - span_left)
+        step = span_w / max(1, n)
+        slot_centers = [span_left + step * (i + 0.5) for i in range(n)]
+
+        layout_groups: list[dict] = []
+        for ng in neutral_groups:
+            parent_raw = ng.get('parent_raw') or ''
+            par_idx = None
+            for pname in _split_parent_refs(parent_raw):
+                pn = _norm_name(pname)
+                if not pn:
+                    continue
+                par_idx = par_by_dev_sub.get(pn)
+                if par_idx is None:
+                    par_idx = par_by_marking.get(pn)
+                if par_idx is not None:
+                    break
+            if par_idx is None:
+                continue
+            par = placed[par_idx]
+            layout_groups.append({
+                'ng': ng,
+                'from_idx': par.get('data_idx', -1),
+                'sx': par['x'] + par['w'] / 2 + 3.5,  # N-клемма родителя шины
+                'sy': par['y'] + par['h'] + 2,
+            })
+        if layout_groups:
+            # Короткий путь: слева направо по источникам -> слева направо по слотам
+            layout_groups.sort(key=lambda g: g['sx'])
+            for i, lg in enumerate(layout_groups):
+                ng = lg['ng']
+                slot_center = slot_centers[min(i, len(slot_centers) - 1)]
+                max_bus_w = max(28.0, step - 14.0)
+                bw = min(ng['bw_raw'], max_bus_w)
+                bx = slot_center - bw / 2
+
+                neutral_bus_parts.append(
+                    f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw:.1f}" height="{bus_h:.1f}" '
+                    f'fill="#60a5fa" stroke="#1d4ed8" stroke-width="1" rx="2"/>'
+                )
+                teeth_y1 = by - 2.0
+                teeth_y2 = by + bus_h + 2.0
+                for cp in ng['children']:
+                    tx = cp['x'] + cp['w'] / 2 + 3.5
+                    neutral_bus_parts.append(
+                        f'<line x1="{tx:.1f}" y1="{teeth_y1:.1f}" x2="{tx:.1f}" y2="{teeth_y2:.1f}" '
+                        f'stroke="#1d4ed8" stroke-width="1.1" pointer-events="none"/>'
+                    )
+
+                neutral_bus_wire_targets.append({
+                    'from_idx': lg['from_idx'],
+                    'sx': lg['sx'],
+                    'sy': lg['sy'],
+                    'tx': slot_center,
+                    'ty': by,
+                })
+    neutral_bus_parts.append('</g>')
 
     wire_list: list[dict] = []
     wire_parts = ['<g id="wires">']
@@ -926,13 +1121,19 @@ def render_panel(devices, edges):
         parent_raw = child.get('parent') or ''
         if not parent_raw:
             continue
-        for pname in (pt.strip() for pt in parent_raw.split(';') if pt.strip()):
-            pn = _norm_name(pname)
+        parent_refs = _split_parent_refs(parent_raw)
+        for pidx, pname in enumerate(parent_refs):
+            # Префикс '-' означает выход провода сверху родительского модуля
+            exit_top = pname.startswith('-')
+            lookup_name = pname.lstrip('-').strip()
+            pn = _norm_name(lookup_name)
             if not pn:
                 continue
             pi = par_by_dev_sub.get(pn)
             if pi is None:
                 pi = par_by_marking.get(pn)
+            if pi is None:
+                pi = par_by_marking.get(pn.replace(' ', ''))
             if pi is None:
                 continue
             par = placed[pi]
@@ -947,23 +1148,33 @@ def render_panel(devices, edges):
             })
 
             sx = par['x'] + par['w'] / 2
-            sy = par['y'] + par['h'] + 2   # выход снизу из родителя
             tx = child['x'] + child['w'] / 2
-            ty = child['y'] - 2            # вход сверху в ребёнка
-            same_rail = (par['rail_y'] == child['rail_y'])
-            if same_rail:
-                h_y    = par['y'] + MOD_H + SCREW + 12
-                loop_x = par['x'] + par['w'] + 4   # подъём сразу за родителем
-            else:
-                h_y    = (sy + ty) / 2
-                loop_x = None
+            ty = child['y'] - 2            # вход всегда сверху ребёнка
 
-            for color, xoff in (('#d62828', -3.5), ('#1d4ed8', 3.5)):
+            if exit_top:
+                # Провод выходит из верхней клеммы родителя
+                sy = par['y'] - 2
+                # Маршрут через зону кабельного ввода над рейкой
+                h_y    = par['y'] - SCREW - 12
+                loop_x = None
+            else:
+                sy = par['y'] + par['h'] + 2   # выход снизу из родителя
+                same_rail = (par['rail_y'] == child['rail_y'])
+                if same_rail:
+                    h_y    = par['y'] + MOD_H + SCREW + 12
+                    loop_x = par['x'] + par['w'] + 4
+                else:
+                    h_y    = (sy + ty) / 2
+                    loop_x = None
+
+            for color, xoff, force_top_route in _wire_conductors(child, parent_idx=pidx):
                 cx_s = sx + xoff
                 cx_t = tx + xoff
-                if same_rail:
+                route_top = exit_top or force_top_route
+                if not route_top and loop_x is not None:
+                    # Стандартный маршрут по той же рейке: петля справа за корпусом
                     lcx       = loop_x + xoff
-                    entry_top = ty - SCREW   # горизонталь сверху → спуск в модуль
+                    entry_top = ty - SCREW
                     path_d = (
                         f'M {cx_s:.1f} {sy:.1f} '
                         f'L {cx_s:.1f} {h_y:.1f} '
@@ -973,6 +1184,7 @@ def render_panel(devices, edges):
                         f'L {cx_t:.1f} {ty:.1f}'
                     )
                 else:
+                    # Выход сверху или разные рейки: простой Г-образный маршрут
                     path_d = (
                         f'M {cx_s:.1f} {sy:.1f} '
                         f'L {cx_s:.1f} {h_y:.1f} '
@@ -999,17 +1211,32 @@ def render_panel(devices, edges):
                     f'stroke-linecap="round" stroke-linejoin="round" '
                     f'fill="none" opacity="0.95" pointer-events="none"/>'
                 )
-                # 180°: штифт у модуля, гильза снаружи
-                wire_parts.append(
-                    f'<rect x="{cx_s-2:.1f}" y="{sy:.1f}" width="4" height="6" '
-                    f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
-                    f'stroke-width="0.3" pointer-events="none"/>'
-                )
-                wire_parts.append(
-                    f'<rect x="{cx_s-3:.1f}" y="{sy+5:.1f}" width="6" height="10" '
-                    f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
-                    f'stroke-width="0.5" pointer-events="none"/>'
-                )
+                # Клеммные наконечники на родителе (штифт + гильза)
+                if route_top:
+                    # Наконечники направлены вверх (над модулем)
+                    wire_parts.append(
+                        f'<rect x="{cx_s-2:.1f}" y="{sy-6:.1f}" width="4" height="6" '
+                        f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                        f'stroke-width="0.3" pointer-events="none"/>'
+                    )
+                    wire_parts.append(
+                        f'<rect x="{cx_s-3:.1f}" y="{sy-16:.1f}" width="6" height="10" '
+                        f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                        f'stroke-width="0.5" pointer-events="none"/>'
+                    )
+                else:
+                    # Наконечники направлены вниз (под модулем)
+                    wire_parts.append(
+                        f'<rect x="{cx_s-2:.1f}" y="{sy:.1f}" width="4" height="6" '
+                        f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+                        f'stroke-width="0.3" pointer-events="none"/>'
+                    )
+                    wire_parts.append(
+                        f'<rect x="{cx_s-3:.1f}" y="{sy+5:.1f}" width="6" height="10" '
+                        f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+                        f'stroke-width="0.5" pointer-events="none"/>'
+                    )
+                # Клеммные наконечники на ребёнке (всегда сверху)
                 wire_parts.append(
                     f'<rect x="{cx_t-3:.1f}" y="{ty-15:.1f}" width="6" height="10" '
                     f'fill="{color}" rx="1.5" stroke="rgba(0,0,0,0.3)" '
@@ -1025,13 +1252,15 @@ def render_panel(devices, edges):
     for bwt in busbar_wire_targets:
         if not bwt['parent_raw']:
             continue
-        for pname in (pt.strip() for pt in bwt['parent_raw'].split(';') if pt.strip()):
+        for pname in _split_parent_refs(bwt['parent_raw']):
             pn = _norm_name(pname)
             if not pn:
                 continue
             pi = par_by_dev_sub.get(pn)
             if pi is None:
                 pi = par_by_marking.get(pn)
+            if pi is None:
+                pi = par_by_marking.get(pn.replace(' ', ''))
             if pi is None:
                 continue
             par = placed[pi]
@@ -1056,7 +1285,8 @@ def render_panel(devices, edges):
                 h_y    = (sy + ty) / 2
                 loop_x = None
 
-            for color, xoff in (('#d62828', -3.5), ('#1d4ed8', 3.5)):
+            bus_shape = 'AV6-1P' if bwt.get('single_pole') else 'AV6-2P'
+            for color, xoff, _force_top_route in _wire_conductors(bus_shape):
                 cx_s = sx + xoff
                 cx_t = tx + xoff
                 if same_rail:
@@ -1115,6 +1345,65 @@ def render_panel(devices, edges):
                     f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
                     f'stroke-width="0.3" pointer-events="none"/>'
                 )
+
+    # Провода от УЗО к нулевым шинам (только нейтраль, синий)
+    for nwt in neutral_bus_wire_targets:
+        wire_idx = len(wire_list)
+        wire_list.append({
+            'idx': wire_idx,
+            'from_data_idx': nwt['from_idx'],
+            'to_data_idx': -1,
+        })
+
+        sx = nwt['sx']
+        sy = nwt['sy']
+        tx = nwt['tx']
+        ty = nwt['ty']
+        h_y = (sy + ty) / 2
+        path_d = (
+            f'M {sx:.1f} {sy:.1f} '
+            f'L {sx:.1f} {h_y:.1f} '
+            f'L {tx:.1f} {h_y:.1f} '
+            f'L {tx:.1f} {ty:.1f}'
+        )
+
+        wire_parts.append(
+            f'<path class="wire-hit" data-wire-idx="{wire_idx}" '
+            f'd="{path_d}" stroke="transparent" stroke-width="12" '
+            f'fill="none" style="cursor:pointer"/>'
+        )
+        wire_parts.append(
+            f'<path class="wire-path" data-wire-idx="{wire_idx}" '
+            f'd="{path_d}" stroke="#1d4ed8" stroke-width="4.5" '
+            f'stroke-linecap="round" stroke-linejoin="round" '
+            f'fill="none" opacity="0.9" pointer-events="none"/>'
+        )
+        wire_parts.append(
+            f'<path d="{path_d}" clip-path="url(#clip-modules)" '
+            f'stroke="#1d4ed8" stroke-width="4.5" stroke-dasharray="5 4" '
+            f'stroke-linecap="round" stroke-linejoin="round" '
+            f'fill="none" opacity="0.95" pointer-events="none"/>'
+        )
+        wire_parts.append(
+            f'<rect x="{sx-2:.1f}" y="{sy:.1f}" width="4" height="6" '
+            f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+            f'stroke-width="0.3" pointer-events="none"/>'
+        )
+        wire_parts.append(
+            f'<rect x="{sx-3:.1f}" y="{sy+5:.1f}" width="6" height="10" '
+            f'fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+            f'stroke-width="0.5" pointer-events="none"/>'
+        )
+        wire_parts.append(
+            f'<rect x="{tx-3:.1f}" y="{ty-15:.1f}" width="6" height="10" '
+            f'fill="#1d4ed8" rx="1.5" stroke="rgba(0,0,0,0.3)" '
+            f'stroke-width="0.5" pointer-events="none"/>'
+        )
+        wire_parts.append(
+            f'<rect x="{tx-2:.1f}" y="{ty-6:.1f}" width="4" height="6" '
+            f'fill="#bcc8d4" rx="0.8" stroke="rgba(0,0,0,0.18)" '
+            f'stroke-width="0.3" pointer-events="none"/>'
+        )
     wire_parts.append('</g>')
     parts.extend(wire_parts)
 
@@ -1180,11 +1469,10 @@ def render_panel(devices, edges):
                 f'<line class="plastron" x1="{fx-1.7:.1f}" y1="{fy:.1f}" x2="{fx+1.7:.1f}" y2="{fy:.1f}" stroke="#8e9caf" stroke-width="0.8"/>'
             )
 
-        # Пунктирные линии-ориентиры на пластроне
+        # Пунктирные линии-ориентиры на пластроне (щит 15 модулей, красные на 0 и 12)
         x_start_pl = (total_w - rail_inner_w) // 2
-        right_boundary = 18
-        # Серые линии каждые 2 модуля между оранжевыми границами
-        for m in range(2, right_boundary, 2):
+        # Серые линии каждые 2 модуля внутри рабочей зоны (1–13), первая через 2 DIN от оранжевой
+        for m in range(3, 13, 2):
             lx = x_start_pl + m * MOD_W
             parts.append(
                 f'<line class="plastron" '
@@ -1193,15 +1481,20 @@ def render_panel(devices, edges):
                 f'stroke="#94a3b8" stroke-width="0.8" '
                 f'stroke-dasharray="4 5" opacity="0.55"/>'
             )
-        # Оранжевые границы: 0 и 18 модуль
-        for boundary_mod in ([0] + ([right_boundary] if nominal_mods >= right_boundary else [])):
+        # Границы: красная(0) оранжевая(1) ... оранжевая(13) красная(14)
+        for boundary_mod, bcolor, bwidth in [
+            (0,  '#e74c3c', 2.0),
+            (1,  '#e67e22', 1.5),
+            (13, '#e67e22', 1.5),
+            (14, '#e74c3c', 2.0),
+        ]:
             lx = x_start_pl + boundary_mod * MOD_W
             parts.append(
                 f'<line class="plastron" '
                 f'x1="{lx:.1f}" y1="{pl_top:.1f}" '
                 f'x2="{lx:.1f}" y2="{pl_bottom:.1f}" '
-                f'stroke="#e67e22" stroke-width="1.5" '
-                f'stroke-dasharray="6 4" opacity="0.75"/>'
+                f'stroke="{bcolor}" stroke-width="{bwidth}" '
+                f'stroke-dasharray="6 4" opacity="0.8"/>'
             )
 
         for p in placed:
@@ -1265,6 +1558,9 @@ def render_panel(devices, edges):
 
     # Шины поверх пластрона — всегда видны вне зависимости от состояния крышки
     parts.extend(bus_parts)
+    parts.extend(earth_bus_parts)
+    # Нулевые шины УЗО также рендерим поверх пластрона
+    parts.extend(neutral_bus_parts)
     parts.append('</svg>')
     return '\n'.join(parts), wire_list
 
@@ -1355,17 +1651,33 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
 
 /* ── Левая панель — реальный щит ── */
 .panel-wrap{{
-  flex:1;min-width:0;overflow:auto;
+  flex:1;min-width:0;overflow:hidden;
   background:#e9eef4;border-right:1px solid #c8d2de;
   padding:20px;
+  display:flex;flex-direction:column;
 }}
 .panel-wrap h2{{font-size:.75rem;color:#5b6778;text-transform:uppercase;
-  letter-spacing:.08em;margin-bottom:14px}}
-.panel-controls{{display:flex;align-items:center;gap:10px;margin:-4px 0 12px}}
+  letter-spacing:.08em;margin-bottom:14px;flex-shrink:0}}
+.panel-controls{{display:flex;align-items:center;gap:10px;margin:-4px 0 12px;width:100%}}
 .panel-controls label{{display:flex;align-items:center;gap:6px;font-size:.78rem;color:#475569;user-select:none}}
+.panel-zoom{{margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0;justify-content:flex-end}}
+.zoom-btn{{width:28px;height:28px;border:1px solid #94a3b8;border-radius:6px;background:#f8fafc;color:#334155;
+  font-size:18px;line-height:1;cursor:pointer}}
+.zoom-btn:hover{{background:#eef2f7}}
+.zoom-value{{min-width:46px;text-align:center;font-size:.78rem;color:#475569;font-variant-numeric:tabular-nums}}
+.download-btn{{height:28px;padding:0 10px;border:1px solid #94a3b8;border-radius:6px;background:#f8fafc;color:#334155;
+  font-size:.76rem;line-height:1;cursor:pointer;white-space:nowrap}}
+.download-btn:hover{{background:#eef2f7}}
+.panel-wrap #panel{{flex:1;min-height:0;overflow:auto}}
+.panel-wrap #panel svg{{display:block;width:100%;height:auto;max-width:none;margin:0 auto}}
 .panel-wrap.plastron-off .plastron{{visibility:hidden}}
+.panel-wrap:not(.plastron-off) #wires{{visibility:hidden}}
 .panel-wrap .bus-group{{visibility:hidden}}
 .panel-wrap.plastron-off .bus-group{{visibility:visible}}
+.panel-wrap .earth-bus-group{{visibility:hidden}}
+.panel-wrap .neutral-bus-group{{visibility:hidden}}
+.panel-wrap.plastron-off .earth-bus-group{{visibility:visible}}
+.panel-wrap.plastron-off .neutral-bus-group{{visibility:visible}}
 .shield-block{{margin-bottom:22px}}
 .shield-block h3{{font-size:.85rem;color:#334155;font-weight:600;margin:0 0 10px}}
 .panel-wrap svg rect.dev-overlay:hover{{stroke:#38bdf8!important;stroke-width:2px!important}}
@@ -1473,6 +1785,12 @@ header span{{font-size:.8rem;color:#94a3b8;margin-left:8px}}
           {shield_options}
         </select>
       </label>
+      <div class="panel-zoom">
+        <button id="download-jpeg" class="download-btn" type="button">скачать jpeg</button>
+        <button id="zoom-out" class="zoom-btn" type="button" aria-label="Уменьшить">−</button>
+        <span id="zoom-value" class="zoom-value">100%</span>
+        <button id="zoom-in" class="zoom-btn" type="button" aria-label="Увеличить">+</button>
+      </div>
     </div>
     <div id="panel">
       {panel_html}
@@ -1512,6 +1830,12 @@ let devices = SHEETS[0].devices;
 let edges   = SHEETS[0].edges;
 let headers = SHEETS[0].headers || [];
 let wires   = SHEETS[0].wires;
+let zoomFactor = 1;
+let fitZoom = 1;
+const ZOOM_BASE = 0.5;
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 2.5;
+const ZOOM_STEP = 0.1;
 
 const EMOJI = {{
   'ВН':'🔌','АВДТ':'⚡','АВ':'🔲','УЗО':'🛡','Контактор':'🔀',
@@ -1551,6 +1875,7 @@ function switchSheet(idx){{
   renderTable();
   updateSub();
   document.querySelectorAll('.sheet-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  applyZoom();
 }}
 
 /* ── Tabs ── */
@@ -1751,7 +2076,11 @@ function renderTable(filter=''){{
 }}
 
 /* ── Tree view ── */
-function renderNode(nodeId, ch, edgesArr){{
+function renderNode(nodeId, ch, edgesArr, visited){{
+  visited = visited || new Set();
+  if (visited.has(nodeId)) return '';
+  visited = new Set(visited);
+  visited.add(nodeId);
   const kids = ch[nodeId]||[];
   const edgeToThis = edgesArr.find(e=>e.to===nodeId);
   const dev = edgeToThis?.device||'';
@@ -1766,7 +2095,7 @@ function renderNode(nodeId, ch, edgesArr){{
     ? `${{safeDev}} <span class="ncons">→ ${{safeConsumer}}</span>`
     : (safeDev || safeNodeId);
   const kidHtml = kids.length
-    ? `<ul>${{kids.map(k=>renderNode(k.to, ch, edgesArr)).join('')}}</ul>` : '';
+    ? `<ul>${{kids.map(k=>renderNode(k.to, ch, edgesArr, visited)).join('')}}</ul>` : '';
   return `<li>
     <div class="tnode">
       <span class="tog">${{kids.length?'▾':' '}}</span>
@@ -1809,6 +2138,176 @@ document.getElementById('tree-view').addEventListener('click',e=>{{
 renderTable();
 document.getElementById('table-filter').addEventListener('input', e => renderTable(e.target.value));
 
+/* ── Zoom controls ── */
+function updateZoomText(){{
+  const z = document.getElementById('zoom-value');
+  if (z) z.textContent = `${{Math.round(zoomFactor * 100)}}%`;
+}}
+function computeFitZoom(){{
+  const visibleBlocks = Array.from(document.querySelectorAll('.shield-block'))
+    .filter(b => b.style.display !== 'none');
+  if (!visibleBlocks.length) return 1;
+  let required = 1;
+  for (const block of visibleBlocks) {{
+    const svg = block.querySelector('svg');
+    if (!svg) continue;
+    const viewBox = (svg.getAttribute('viewBox') || '').trim().split(/\\s+/);
+    const svgW = viewBox.length === 4 ? parseFloat(viewBox[2]) : parseFloat(svg.getAttribute('width') || '0');
+    if (!svgW || Number.isNaN(svgW)) continue;
+    const rects = Array.from(svg.querySelectorAll('rect'));
+    let inner = rects.find(r => (r.getAttribute('fill') || '').toLowerCase() === '#eef2f6');
+    if (!inner) {{
+      inner = rects
+        .map(r => [r, parseFloat(r.getAttribute('width') || '0')])
+        .filter(([, w]) => w > 0 && w < svgW)
+        .sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    }}
+    if (!inner) continue;
+    const innerW = parseFloat(inner.getAttribute('width') || '0');
+    if (!innerW || Number.isNaN(innerW)) continue;
+    required = Math.max(required, svgW / innerW);
+  }}
+  return Math.max(1, Math.min(3, required));
+}}
+function fitSvgViewBoxToInnerPanel(svg){{
+  if (!svg) return;
+  if (!svg.dataset.origViewBox) {{
+    const vb = (svg.getAttribute('viewBox') || '').trim();
+    if (vb) {{
+      svg.dataset.origViewBox = vb;
+    }} else {{
+      const w = parseFloat(svg.getAttribute('width') || '0');
+      const h = parseFloat(svg.getAttribute('height') || '0');
+      if (w > 0 && h > 0) svg.dataset.origViewBox = `0 0 ${{w}} ${{h}}`;
+    }}
+  }}
+  const rects = Array.from(svg.querySelectorAll('rect'));
+  let inner = rects.find(r => (r.getAttribute('fill') || '').toLowerCase() === '#eef2f6');
+  if (!inner && svg.dataset.origViewBox) {{
+    const vb = svg.dataset.origViewBox.split(/\\s+/).map(Number);
+    const vbW = vb.length === 4 ? vb[2] : 0;
+    inner = rects
+      .map(r => [r, parseFloat(r.getAttribute('width') || '0')])
+      .filter(([, w]) => w > 0 && vbW > 0 && w < vbW)
+      .sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  }}
+  if (!inner) return;
+  const x = parseFloat(inner.getAttribute('x') || '0');
+  const y = parseFloat(inner.getAttribute('y') || '0');
+  const w = parseFloat(inner.getAttribute('width') || '0');
+  const h = parseFloat(inner.getAttribute('height') || '0');
+  if (!(w > 0 && h > 0)) return;
+  const vb = (svg.dataset.origViewBox || '').split(/\\s+/).map(Number);
+  const vbX = vb.length === 4 ? vb[0] : 0;
+  const vbY = vb.length === 4 ? vb[1] : 0;
+  const vbW = vb.length === 4 ? vb[2] : w;
+  const vbH = vb.length === 4 ? vb[3] : h;
+  const pad = 12;
+  const nx = Math.max(vbX, x - pad);
+  const ny = Math.max(vbY, y - pad);
+  const nr = Math.min(vbX + vbW, x + w + pad);
+  const nb = Math.min(vbY + vbH, y + h + pad);
+  const nw = nr - nx;
+  const nh = nb - ny;
+  if (!(nw > 0 && nh > 0)) return;
+  svg.setAttribute('viewBox', `${{nx}} ${{ny}} ${{nw}} ${{nh}}`);
+}}
+function applyZoom(){{
+  const panel = document.getElementById('panel');
+  if (!panel) return;
+  const effectiveZoom = zoomFactor * fitZoom * ZOOM_BASE;
+  panel.querySelectorAll('svg').forEach(svg => {{
+    fitSvgViewBoxToInnerPanel(svg);
+    svg.style.width = `${{effectiveZoom * 100}}%`;
+    svg.style.height = 'auto';
+    svg.style.maxWidth = 'none';
+  }});
+  const maxScrollLeft = Math.max(0, panel.scrollWidth - panel.clientWidth);
+  panel.scrollLeft = maxScrollLeft / 2;
+  updateZoomText();
+}}
+function setZoom(next){{
+  const clamped = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next));
+  zoomFactor = Math.round(clamped * 100) / 100;
+  applyZoom();
+}}
+document.getElementById('zoom-in')?.addEventListener('click', () => setZoom(zoomFactor + ZOOM_STEP));
+document.getElementById('zoom-out')?.addEventListener('click', () => setZoom(zoomFactor - ZOOM_STEP));
+applyZoom();
+
+/* ── Download JPEG ── */
+async function downloadCurrentPanelAsJpeg(){{
+  const visibleBlock = Array.from(document.querySelectorAll('.shield-block'))
+    .find(b => b.style.display !== 'none');
+  const svg = visibleBlock?.querySelector('svg');
+  if (!svg) return;
+
+  const clone = svg.cloneNode(true);
+  // Оставляем в экспорте только реально видимые элементы с учётом CSS
+  // (например, состояния галочки "Пластрон").
+  const originalNodes = [svg, ...svg.querySelectorAll('*')];
+  const cloneNodes = [clone, ...clone.querySelectorAll('*')];
+  for (let i = cloneNodes.length - 1; i >= 0; i--) {{
+    const sourceNode = originalNodes[i];
+    const cloneNode = cloneNodes[i];
+    if (!sourceNode || !cloneNode) continue;
+    const style = window.getComputedStyle(sourceNode);
+    const hidden = style.display === 'none'
+      || style.visibility === 'hidden'
+      || parseFloat(style.opacity || '1') === 0;
+    if (hidden && cloneNode.parentNode) {{
+      cloneNode.parentNode.removeChild(cloneNode);
+    }}
+  }}
+  const viewBox = (clone.getAttribute('viewBox') || '').trim().split(/\\s+/).map(Number);
+  const width = viewBox.length === 4 ? Math.max(1, Math.round(viewBox[2])) : Math.max(1, Math.round(parseFloat(clone.getAttribute('width') || '0') || 0));
+  const height = viewBox.length === 4 ? Math.max(1, Math.round(viewBox[3])) : Math.max(1, Math.round(parseFloat(clone.getAttribute('height') || '0') || 0));
+
+  if (!clone.getAttribute('viewBox')) {{
+    clone.setAttribute('viewBox', `0 0 ${{width}} ${{height}}`);
+  }}
+  clone.setAttribute('width', String(width));
+  clone.setAttribute('height', String(height));
+
+  const svgMarkup = new XMLSerializer().serializeToString(clone);
+  const svgBlob = new Blob([svgMarkup], {{ type: 'image/svg+xml;charset=utf-8' }});
+  const svgUrl = URL.createObjectURL(svgBlob);
+  const image = new Image();
+
+  try {{
+    await new Promise((resolve, reject) => {{
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = svgUrl;
+    }});
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas context unavailable');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(image, 0, 0, width, height);
+
+    const href = canvas.toDataURL('image/jpeg', 0.92);
+    const shieldName = visibleBlock.getAttribute('data-shield') || 'shield';
+    const fileName = `${{shieldName.replace(/\\s+/g, '_').toLowerCase()}}.jpeg`;
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }} catch (err) {{
+    console.error('JPEG export failed:', err);
+  }} finally {{
+    URL.revokeObjectURL(svgUrl);
+  }}
+}}
+document.getElementById('download-jpeg')?.addEventListener('click', downloadCurrentPanelAsJpeg);
+
 /* ── Toggle plastron ── */
 const plastronToggle = document.getElementById('toggle-plastron');
 function setPlastronVisibility(){{
@@ -1825,6 +2324,8 @@ function applyShieldFilter(){{
     const name = block.getAttribute('data-shield') || '';
     block.style.display = (!selected || name === selected) ? '' : 'none';
   }});
+  fitZoom = computeFitZoom();
+  applyZoom();
 }}
 shieldFilter?.addEventListener('change', applyShieldFilter);
 applyShieldFilter();
